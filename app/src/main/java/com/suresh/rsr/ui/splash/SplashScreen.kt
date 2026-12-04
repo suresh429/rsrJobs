@@ -2,22 +2,22 @@ package com.suresh.rsr.ui.splash
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -26,15 +26,14 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.suresh.rsr.R
 import com.suresh.rsr.ui.navigation.NavRoutes
-import com.suresh.rsr.ui.theme.AccentOrange
-import com.suresh.rsr.ui.theme.AppGradients
-import com.suresh.rsr.ui.theme.TextSub
-import com.suresh.rsr.ui.theme.White
 import kotlinx.coroutines.delay
+
+// Logo colors extracted from rsr_logo.png
+private val LogoNavy   = Color(0xFF1B3A6B)
+private val LogoOrange = Color(0xFFFF7000)
 
 @Composable
 fun SplashScreen(navController: NavController) {
-    val isDark = isSystemInDarkTheme()
 
     LaunchedEffect(Unit) {
         delay(3000L)
@@ -46,82 +45,92 @@ fun SplashScreen(navController: NavController) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(AppGradients.splashBrush(isDark)),
+            .background(Color.White),
         contentAlignment = Alignment.Center
     ) {
+
+        // ── Subtle bottom navy wave ────────────────────────────────────
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(220.dp)
+                .align(Alignment.BottomCenter)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, LogoNavy.copy(alpha = 0.06f), LogoNavy.copy(alpha = 0.13f))
+                    )
+                )
+        )
+
+        // ── Center: logo + tagline ────────────────────────────────────
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            modifier = Modifier.padding(horizontal = 32.dp)
         ) {
-            // Briefcase logo icon
             Image(
-                painter = painterResource(id = R.drawable.logo_icon),
-                contentDescription = "RSR Jobs Logo",
-                modifier = Modifier.size(130.dp)
-            )
-
-            Spacer(modifier = Modifier.height(28.dp))
-
-            // RSR bold title
-            Text(
-                text = "RSR",
-                color = White,
-                fontSize = 48.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 4.sp,
-                textAlign = TextAlign.Center
-            )
-
-            // Orange accent bar
-            Box(
-                modifier = Modifier
-                    .width(120.dp)
-                    .height(4.dp)
-                    .background(
-                        Brush.horizontalGradient(listOf(AccentOrange, AccentOrange.copy(alpha = 0.5f)))
-                    )
+                painter = painterResource(id = R.drawable.rsr_logo),
+                contentDescription = "RSR Jobs",
+                modifier = Modifier.size(260.dp)
             )
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // JOBS spaced text
-            Text(
-                text = "J O B S",
-                color = AccentOrange,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 8.sp,
-                textAlign = TextAlign.Center
+            // Orange accent bar
+            Box(
+                modifier = Modifier
+                    .width(56.dp)
+                    .height(3.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color.Transparent, LogoOrange, Color.Transparent)
+                        )
+                    )
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // Tagline
             Text(
                 text = "Find Your Future",
-                color = White.copy(alpha = 0.55f),
-                fontSize = 13.sp,
-                textAlign = TextAlign.Center
+                color = LogoNavy.copy(alpha = 0.75f),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
+                letterSpacing = 2.sp
             )
         }
 
-        // Bottom: loader + version
+        // ── Bottom: dot loader + version ──────────────────────────────
         Column(
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 44.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            CircularProgressIndicator(
-                color = AccentOrange.copy(alpha = 0.8f),
-                modifier = Modifier.size(28.dp),
-                strokeWidth = 2.dp
-            )
-            Spacer(modifier = Modifier.height(12.dp))
+            // Animated dot row
+            DotLoader(color = LogoOrange)
+            Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = "v1.0",
-                color = TextSub,
-                fontSize = 11.sp
+                color = LogoNavy.copy(alpha = 0.35f),
+                fontSize = 11.sp,
+                letterSpacing = 1.sp
             )
-            Spacer(modifier = Modifier.height(32.dp))
+        }
+    }
+}
+
+@Composable
+private fun DotLoader(color: Color) {
+    androidx.compose.foundation.layout.Row(
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        listOf(1f, 0.5f, 0.25f).forEach { alpha ->
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .background(color.copy(alpha = alpha), androidx.compose.foundation.shape.CircleShape)
+            )
         }
     }
 }

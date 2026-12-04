@@ -22,9 +22,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.RemoveRedEye
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,8 +46,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -54,15 +58,25 @@ import com.google.firebase.auth.FirebaseAuth
 import com.suresh.rsr.data.model.Upload
 import com.suresh.rsr.ui.admin.upload.UploadSheetContent
 import com.suresh.rsr.ui.components.GradientTopBar
+import com.suresh.rsr.ui.components.ShimmerJobList
 import com.suresh.rsr.ui.navigation.NavRoutes
+import com.suresh.rsr.ui.theme.AccentOrange
 import com.suresh.rsr.ui.theme.Amber400
 import com.suresh.rsr.ui.theme.AmberDark
 import com.suresh.rsr.ui.theme.AppGradients
 import com.suresh.rsr.ui.theme.Blue500
+import com.suresh.rsr.ui.theme.BrightBlue
+import com.suresh.rsr.ui.theme.CardDark1
 import com.suresh.rsr.ui.theme.DarkText
+import com.suresh.rsr.ui.theme.DividerDark
+import com.suresh.rsr.ui.theme.DividerLight
 import com.suresh.rsr.ui.theme.Navy900
 import com.suresh.rsr.ui.theme.Orange500
+import com.suresh.rsr.ui.theme.RichNavy
 import com.suresh.rsr.ui.theme.SlateText
+import com.suresh.rsr.ui.theme.TextOnDark
+import com.suresh.rsr.ui.theme.TextOnLight
+import com.suresh.rsr.ui.theme.TextSub
 import com.suresh.rsr.ui.theme.White
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -117,10 +131,7 @@ fun AdminMainScreen(
         ) {
             when {
                 isLoading && uploads.isEmpty() -> {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center),
-                        color = if (isDark) Blue500 else Navy900
-                    )
+                    ShimmerJobList(isDark = isDark)
                 }
                 uploads.isEmpty() -> {
                     Text(
@@ -189,72 +200,149 @@ fun AdminMainScreen(
     }
 }
 
+private fun adminJobInitials(title: String?): String {
+    if (title.isNullOrBlank()) return "JB"
+    val words = title.trim().split("\\s+".toRegex())
+    return if (words.size >= 2)
+        "${words[0].first().uppercaseChar()}${words[1].first().uppercaseChar()}"
+    else
+        title.take(2).uppercase()
+}
+
 @Composable
 fun AdminJobCard(upload: Upload, isDark: Boolean, onDelete: () -> Unit) {
+    val textPrimary  = if (isDark) TextOnDark else TextOnLight
+    val cardBg       = if (isDark) CardDark1 else White
+    val dividerColor = if (isDark) DividerDark else DividerLight
+    val initials     = adminJobInitials(upload.jobType)
+    val avatarBrush  = Brush.linearGradient(listOf(RichNavy, BrightBlue))
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(4.dp, RoundedCornerShape(16.dp))
+            .shadow(6.dp, RoundedCornerShape(16.dp))
             .clip(RoundedCornerShape(16.dp))
-            .background(AppGradients.cardBrush(isDark))
+            .background(cardBg)
     ) {
-        Row(
+        // Orange top accent line
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+                .height(3.dp)
+                .background(Brush.horizontalGradient(listOf(AccentOrange, AccentOrange.copy(alpha = 0.3f))))
+        )
+
+        Column(modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 18.dp, bottom = 14.dp)) {
+
+            // ── Header: avatar + title + delete ───────────────────────
+            Row(verticalAlignment = Alignment.Top) {
+
+                // Square letter avatar
+                Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(avatarBrush),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = initials,
+                        color = White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.sp
+                    )
+                }
+
+                Spacer(Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    // Job title
+                    Text(
+                        text = upload.jobType ?: "Job Opening",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    // Date below title
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Default.CalendarToday,
+                            contentDescription = null,
+                            tint = TextSub,
+                            modifier = Modifier.size(11.dp)
+                        )
+                        Spacer(Modifier.width(3.dp))
+                        Text(
+                            text = upload.currentDate ?: "",
+                            fontSize = 11.sp,
+                            color = TextSub
+                        )
+                    }
+                }
+
+                // Delete button
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Delete",
+                        tint = com.suresh.rsr.ui.theme.Red500,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
             Box(
                 modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (isDark) Blue500.copy(alpha = 0.2f) else Navy900.copy(alpha = 0.1f)),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .padding(end = 12.dp)
+                    .height(0.8.dp)
+                    .background(dividerColor)
+            )
+            Spacer(Modifier.height(10.dp))
+
+            // ── Description ───────────────────────────────────────────
+            Text(
+                text = upload.description ?: "",
+                fontSize = 13.sp,
+                color = textPrimary.copy(alpha = 0.85f),
+                maxLines = 2,
+                lineHeight = 20.sp,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(end = 12.dp)
+            )
+
+            Spacer(Modifier.height(12.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(end = 12.dp)
+                    .height(0.8.dp)
+                    .background(dividerColor)
+            )
+            Spacer(Modifier.height(10.dp))
+
+            // ── Footer: views ─────────────────────────────────────────
+            Row(
+                modifier = Modifier.padding(end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Default.Work,
+                    Icons.Default.RemoveRedEye,
                     contentDescription = null,
-                    tint = if (isDark) Blue500 else Navy900,
-                    modifier = Modifier.size(28.dp)
+                    tint = if (isDark) AmberDark else Orange500,
+                    modifier = Modifier.size(13.dp)
                 )
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
+                Spacer(Modifier.width(4.dp))
                 Text(
-                    text = upload.jobType ?: "Job Opening",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                    color = if (isDark) DarkText else Navy900
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = upload.currentDate ?: "",
-                    fontSize = 12.sp,
-                    color = SlateText
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = upload.description ?: "",
-                    fontSize = 13.sp,
-                    color = SlateText,
-                    maxLines = 2
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Views: ${upload.count ?: "0"}",
+                    text = "${upload.count ?: "0"} views",
                     fontSize = 12.sp,
                     color = if (isDark) AmberDark else Orange500,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-
-            IconButton(onClick = onDelete) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = "Delete",
-                    tint = com.suresh.rsr.ui.theme.Red500
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         }

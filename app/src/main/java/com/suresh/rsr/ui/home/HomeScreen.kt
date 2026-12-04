@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.RemoveRedEye
@@ -52,9 +53,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -62,14 +65,18 @@ import androidx.navigation.NavController
 import com.suresh.rsr.data.model.Upload
 import com.suresh.rsr.ui.components.GradientButton
 import com.suresh.rsr.ui.components.GradientTopBar
+import com.suresh.rsr.ui.components.ShimmerJobList
 import com.suresh.rsr.ui.navigation.NavRoutes
 import com.suresh.rsr.ui.theme.AccentAmber
 import com.suresh.rsr.ui.theme.AccentOrange
 import com.suresh.rsr.ui.theme.AppGradients
+import com.suresh.rsr.ui.theme.BrightBlue
 import com.suresh.rsr.ui.theme.CardDark1
+import com.suresh.rsr.ui.theme.CardDark2
 import com.suresh.rsr.ui.theme.DividerDark
 import com.suresh.rsr.ui.theme.DividerLight
 import com.suresh.rsr.ui.theme.ElectricBlue
+import com.suresh.rsr.ui.theme.RichNavy
 import com.suresh.rsr.ui.theme.TextOnDark
 import com.suresh.rsr.ui.theme.TextOnLight
 import com.suresh.rsr.ui.theme.TextSub
@@ -92,9 +99,11 @@ fun HomeScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    var selectedUpload by remember { mutableStateOf<Upload?>(null) }
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showBottomSheet by rememberSaveable { mutableStateOf(false) }
+    // Always derive from live list so view count stays in sync
+    val selectedUpload = uploads.find { it.id == selectedId }
     var doubleBackToExitPressedOnce by remember { mutableStateOf(false) }
 
     BackHandler {
@@ -133,6 +142,9 @@ fun HomeScreen(
                 modifier = Modifier.weight(1f)
             ) {
                 when {
+                    isLoading && uploads.isEmpty() -> {
+                        ShimmerJobList(isDark = isDark)
+                    }
                     !isLoading && errorMessage != null && uploads.isEmpty() -> {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text(errorMessage ?: "", color = TextSub, textAlign = TextAlign.Center,
@@ -153,7 +165,7 @@ fun HomeScreen(
                             items(uploads.reversed()) { upload ->
                                 JobCard(upload = upload, isDark = isDark, onClick = {
                                     viewModel.incrementViewCount(upload)
-                                    selectedUpload = upload
+                                    selectedId = upload.id
                                     showBottomSheet = true
                                 })
                             }
@@ -200,114 +212,153 @@ fun HomeScreen(
     }
 }
 
+private fun jobInitials(title: String?): String {
+    if (title.isNullOrBlank()) return "JB"
+    val words = title.trim().split("\\s+".toRegex())
+    return if (words.size >= 2)
+        "${words[0].first().uppercaseChar()}${words[1].first().uppercaseChar()}"
+    else
+        title.take(2).uppercase()
+}
+
 @Composable
 fun JobCard(upload: Upload, isDark: Boolean, onClick: () -> Unit) {
     val textPrimary = if (isDark) TextOnDark else TextOnLight
+    val cardBg      = if (isDark) CardDark1 else White
     val dividerColor = if (isDark) DividerDark else DividerLight
+    val initials    = jobInitials(upload.jobType)
+    val avatarBrush = Brush.linearGradient(listOf(RichNavy, BrightBlue))
 
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .shadow(6.dp, RoundedCornerShape(16.dp))
             .clip(RoundedCornerShape(16.dp))
-            .background(AppGradients.cardBrush(isDark))
+            .background(cardBg)
             .clickable { onClick() }
     ) {
-        // Left accent bar
+        // Orange top accent line
         Box(
             modifier = Modifier
-                .width(5.dp)
-                .height(140.dp)
-                .background(AppGradients.cardAccentBrush(isDark))
+                .fillMaxWidth()
+                .height(3.dp)
+                .background(Brush.horizontalGradient(listOf(AccentOrange, AccentOrange.copy(alpha = 0.3f))))
         )
 
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 10.dp)
-        ) {
-            // Top row: badge + views
+        Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 14.dp)) {
+
+            // ── Header: avatar + title + date ──────────────────────────
+            Row(verticalAlignment = Alignment.Top) {
+
+                // Square letter avatar
+                Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(avatarBrush),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = initials,
+                        color = White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.sp
+                    )
+                }
+
+                Spacer(Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    // Job title
+                    Text(
+                        text = upload.jobType ?: "Job Opening",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    // Date below title
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Default.CalendarToday,
+                            contentDescription = null,
+                            tint = TextSub,
+                            modifier = Modifier.size(11.dp)
+                        )
+                        Spacer(Modifier.width(3.dp))
+                        Text(
+                            text = upload.currentDate ?: "",
+                            fontSize = 11.sp,
+                            color = TextSub
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+            Box(modifier = Modifier.fillMaxWidth().height(0.8.dp).background(dividerColor))
+            Spacer(Modifier.height(10.dp))
+
+            // ── Description ───────────────────────────────────────────
+            Text(
+                text = upload.description ?: "",
+                fontSize = 13.sp,
+                color = textPrimary.copy(alpha = 0.85f),
+                maxLines = 2,
+                lineHeight = 20.sp,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Spacer(Modifier.height(12.dp))
+            Box(modifier = Modifier.fillMaxWidth().height(0.8.dp).background(dividerColor))
+            Spacer(Modifier.height(10.dp))
+
+            // ── Footer: views + CTA ───────────────────────────────────
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(AppGradients.badgeBrush(isDark))
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = (upload.jobType ?: "Job Opening").uppercase(),
-                        color = White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 10.sp,
-                        letterSpacing = 0.5.sp
-                    )
-                }
-
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         Icons.Default.RemoveRedEye,
                         contentDescription = null,
-                        tint = if (isDark) ElectricBlue else AccentOrange,
+                        tint = TextSub,
                         modifier = Modifier.size(14.dp)
                     )
-                    Spacer(Modifier.width(3.dp))
-                    Text(
-                        text = upload.count ?: "0",
-                        fontSize = 12.sp,
-                        color = if (isDark) ElectricBlue else AccentOrange,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(10.dp))
-
-            // Description
-            Text(
-                text = upload.description ?: "",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                color = textPrimary,
-                maxLines = 2,
-                lineHeight = 20.sp
-            )
-
-            Spacer(Modifier.height(8.dp))
-
-            // Divider
-            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(dividerColor))
-
-            Spacer(Modifier.height(8.dp))
-
-            // Bottom row: date + View Details
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Default.CalendarToday,
-                        contentDescription = null,
-                        tint = TextSub,
-                        modifier = Modifier.size(12.dp)
-                    )
                     Spacer(Modifier.width(4.dp))
-                    Text(text = upload.currentDate ?: "", fontSize = 11.sp, color = TextSub)
+                    Text(
+                        text = "${upload.count ?: "0"} views",
+                        fontSize = 12.sp,
+                        color = TextSub
+                    )
                 }
 
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(AppGradients.ctaButtonBrush(isDark))
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Brush.horizontalGradient(listOf(RichNavy, BrightBlue)))
                         .clickable { onClick() }
-                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
-                    Text("View Details", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "View Details",
+                            color = White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Icon(
+                            Icons.Default.ArrowForward,
+                            contentDescription = null,
+                            tint = White,
+                            modifier = Modifier.size(12.dp)
+                        )
+                    }
                 }
             }
         }
@@ -325,32 +376,17 @@ fun JobDetailSheet(upload: Upload, isDark: Boolean) {
             .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 8.dp)
     ) {
-        // Handle indicator
-        Box(
-            modifier = Modifier
-                .width(40.dp)
-                .height(4.dp)
-                .align(Alignment.CenterHorizontally)
-                .clip(RoundedCornerShape(2.dp))
-                .background(TextSub.copy(alpha = 0.4f))
+        Spacer(Modifier.height(8.dp))
+
+        // Job title
+        Text(
+            text = upload.jobType ?: "Job Opening",
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (isDark) TextOnDark else RichNavy
         )
 
-        Spacer(Modifier.height(20.dp))
-
-        // Job type badge
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(20.dp))
-                .background(AppGradients.badgeBrush(isDark))
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-        ) {
-            Text(
-                text = (upload.jobType ?: "").uppercase(),
-                color = White, fontWeight = FontWeight.Bold, fontSize = 12.sp
-            )
-        }
-
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
 
         // Date row
         Row(verticalAlignment = Alignment.CenterVertically) {

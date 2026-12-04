@@ -2,7 +2,6 @@ package com.suresh.rsr.ui.admin.login
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -13,9 +12,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -46,6 +43,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -54,33 +52,25 @@ import com.suresh.rsr.R
 import com.suresh.rsr.ui.navigation.NavRoutes
 import com.suresh.rsr.ui.theme.AccentOrange
 import com.suresh.rsr.ui.theme.AccentRed
-import com.suresh.rsr.ui.theme.AppGradients
-import com.suresh.rsr.ui.theme.BrightBlue
-import com.suresh.rsr.ui.theme.CardDark2
-import com.suresh.rsr.ui.theme.ElectricBlue
+import com.suresh.rsr.ui.theme.DeepNavy
 import com.suresh.rsr.ui.theme.RichNavy
-import com.suresh.rsr.ui.theme.TextOnDark
-import com.suresh.rsr.ui.theme.TextOnLight
 import com.suresh.rsr.ui.theme.TextSub
 import com.suresh.rsr.ui.theme.White
+
+// Logo brand colors
+private val LogoNavy   = Color(0xFF1B3A6B)
+private val LogoOrange = Color(0xFFFF7000)
 
 @Composable
 fun LoginScreen(
     navController: NavController,
     viewModel: LoginViewModel = viewModel()
 ) {
-    val isDark = isSystemInDarkTheme()
-    val isLoading by viewModel.isLoading.collectAsState()
+    val isLoading  by viewModel.isLoading.collectAsState()
     val loginError by viewModel.loginError.collectAsState()
     val isLoggedIn by viewModel.isLoggedIn.collectAsState()
 
-    val textPrimary = if (isDark) TextOnDark else TextOnLight
-    val fieldContainerColor = if (isDark) CardDark2 else Color(0xFFF5F8FF)
-    val borderFocused = if (isDark) ElectricBlue else RichNavy
-    val borderUnfocused = if (isDark) ElectricBlue.copy(alpha = 0.35f) else RichNavy.copy(alpha = 0.3f)
-    val labelFocused = if (isDark) ElectricBlue else RichNavy
-
-    var email by rememberSaveable { mutableStateOf("") }
+    var email    by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(isLoggedIn) {
@@ -91,110 +81,90 @@ fun LoginScreen(
         }
     }
 
-    // Root Column: imePadding here shrinks the layout when keyboard appears
     Column(
         modifier = Modifier
             .fillMaxSize()
             .imePadding()
     ) {
-        // ── Hero section ─────────────────────────────────────────────
+        // ── TOP: white logo section ───────────────────────────────────
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(260.dp)
-                .background(AppGradients.appBarBrush(isDark))
+                .weight(0.42f)
+                .background(Color.White)
                 .statusBarsPadding(),
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                // Briefcase logo
                 Image(
-                    painter = painterResource(id = R.drawable.logo_icon),
-                    contentDescription = "RSR Jobs Logo",
-                    modifier = Modifier.size(80.dp)
+                    painter = painterResource(id = R.drawable.rsr_logo),
+                    contentDescription = "RSR Jobs",
+                    modifier = Modifier.size(200.dp)
                 )
-                Spacer(Modifier.height(14.dp))
-                // RSR bold title
-                Text(
-                    text = "RSR",
-                    color = White,
-                    fontSize = 32.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 3.sp
-                )
-                // Orange accent bar
+                Spacer(Modifier.height(10.dp))
+                // "Admin Portal" badge
                 Box(
                     modifier = Modifier
-                        .width(80.dp)
-                        .height(3.dp)
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(AccentOrange, AccentOrange.copy(alpha = 0.4f))
-                            )
-                        )
-                )
-                Spacer(Modifier.height(6.dp))
-                // JOBS spaced
-                Text(
-                    text = "J O B S",
-                    color = AccentOrange,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 5.sp
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "Admin Portal",
-                    color = White.copy(alpha = 0.6f),
-                    fontSize = 12.sp
-                )
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(LogoOrange.copy(alpha = 0.12f))
+                        .padding(horizontal = 16.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = "ADMIN PORTAL",
+                        color = LogoOrange,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 2.sp
+                    )
+                }
             }
         }
 
-        // ── Card: weight(1f) fills whatever space remains above keyboard ─
+        // ── BOTTOM: navy form section ─────────────────────────────────
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
-                .shadow(16.dp, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                .background(AppGradients.cardBrush(isDark))
+                .weight(0.58f)
+                .shadow(24.dp, RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp))
+                .clip(RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp))
+                .background(
+                    Brush.verticalGradient(listOf(LogoNavy, DeepNavy))
+                )
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 28.dp, vertical = 28.dp),
+                    .padding(horizontal = 28.dp, vertical = 32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                // Section header
                 Text(
-                    text = "Sign In",
-                    fontSize = 22.sp,
+                    text = "Welcome Back",
+                    fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
-                    color = textPrimary
+                    color = White
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Enter your credentials to continue",
+                    text = "Sign in to manage your job listings",
                     fontSize = 13.sp,
-                    color = TextSub
+                    color = White.copy(alpha = 0.55f),
+                    textAlign = TextAlign.Center
                 )
 
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(28.dp))
 
-                // Email
+                // Email field
                 OutlinedTextField(
                     value = email,
-                    onValueChange = {
-                        email = it
-                        viewModel.clearError()
-                    },
+                    onValueChange = { email = it; viewModel.clearError() },
                     label = { Text("Email Address") },
                     leadingIcon = {
                         Icon(
                             Icons.Default.Email,
                             contentDescription = null,
-                            tint = if (email.isNotEmpty()) borderFocused else TextSub,
+                            tint = if (email.isNotEmpty()) LogoOrange else White.copy(alpha = 0.5f),
                             modifier = Modifier.size(20.dp)
                         )
                     },
@@ -203,33 +173,30 @@ fun LoginScreen(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = fieldContainerColor,
-                        unfocusedContainerColor = fieldContainerColor,
-                        focusedBorderColor = borderFocused,
-                        unfocusedBorderColor = borderUnfocused,
-                        focusedLabelColor = labelFocused,
-                        unfocusedLabelColor = TextSub,
-                        focusedTextColor = textPrimary,
-                        unfocusedTextColor = textPrimary,
-                        cursorColor = borderFocused
+                        focusedContainerColor = White.copy(alpha = 0.08f),
+                        unfocusedContainerColor = White.copy(alpha = 0.05f),
+                        focusedBorderColor = LogoOrange,
+                        unfocusedBorderColor = White.copy(alpha = 0.25f),
+                        focusedLabelColor = LogoOrange,
+                        unfocusedLabelColor = White.copy(alpha = 0.5f),
+                        focusedTextColor = White,
+                        unfocusedTextColor = White,
+                        cursorColor = LogoOrange
                     )
                 )
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
 
-                // Password
+                // Password field
                 OutlinedTextField(
                     value = password,
-                    onValueChange = {
-                        password = it
-                        viewModel.clearError()
-                    },
+                    onValueChange = { password = it; viewModel.clearError() },
                     label = { Text("Password") },
                     leadingIcon = {
                         Icon(
                             Icons.Default.Lock,
                             contentDescription = null,
-                            tint = if (password.isNotEmpty()) borderFocused else TextSub,
+                            tint = if (password.isNotEmpty()) LogoOrange else White.copy(alpha = 0.5f),
                             modifier = Modifier.size(20.dp)
                         )
                     },
@@ -239,15 +206,15 @@ fun LoginScreen(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = fieldContainerColor,
-                        unfocusedContainerColor = fieldContainerColor,
-                        focusedBorderColor = borderFocused,
-                        unfocusedBorderColor = borderUnfocused,
-                        focusedLabelColor = labelFocused,
-                        unfocusedLabelColor = TextSub,
-                        focusedTextColor = textPrimary,
-                        unfocusedTextColor = textPrimary,
-                        cursorColor = borderFocused
+                        focusedContainerColor = White.copy(alpha = 0.08f),
+                        unfocusedContainerColor = White.copy(alpha = 0.05f),
+                        focusedBorderColor = LogoOrange,
+                        unfocusedBorderColor = White.copy(alpha = 0.25f),
+                        focusedLabelColor = LogoOrange,
+                        unfocusedLabelColor = White.copy(alpha = 0.5f),
+                        focusedTextColor = White,
+                        unfocusedTextColor = White,
+                        cursorColor = LogoOrange
                     )
                 )
 
@@ -261,48 +228,56 @@ fun LoginScreen(
                     )
                 }
 
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(28.dp))
 
+                // Sign In button
                 if (isLoading) {
                     CircularProgressIndicator(
-                        color = if (isDark) ElectricBlue else RichNavy,
-                        modifier = Modifier.size(36.dp),
+                        color = LogoOrange,
+                        modifier = Modifier.size(38.dp),
                         strokeWidth = 3.dp
                     )
                 } else {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
+                            .height(54.dp)
                             .clip(RoundedCornerShape(14.dp))
                             .background(
                                 Brush.horizontalGradient(
-                                    if (isDark) listOf(BrightBlue, ElectricBlue)
-                                    else listOf(RichNavy, BrightBlue)
+                                    listOf(LogoOrange, Color(0xFFFF9A30))
                                 )
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         Button(
                             onClick = { viewModel.login(email, password) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp),
+                            modifier = Modifier.fillMaxWidth().height(54.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                             shape = RoundedCornerShape(14.dp),
                             elevation = null
                         ) {
                             Text(
                                 text = "Sign In",
-                                fontSize = 15.sp,
+                                fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = White
+                                color = White,
+                                letterSpacing = 1.sp
                             )
                         }
                     }
                 }
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(24.dp))
+
+                // Footer note
+                Text(
+                    text = "RSR Consultancy · Admin Access Only",
+                    fontSize = 11.sp,
+                    color = White.copy(alpha = 0.3f),
+                    textAlign = TextAlign.Center,
+                    letterSpacing = 0.5.sp
+                )
             }
         }
     }
