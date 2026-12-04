@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,6 +52,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.suresh.rsr.R
 import com.suresh.rsr.ui.navigation.NavRoutes
+import com.suresh.rsr.ui.theme.AccentOrange
 import com.suresh.rsr.ui.theme.AccentRed
 import com.suresh.rsr.ui.theme.AppGradients
 import com.suresh.rsr.ui.theme.BrightBlue
@@ -105,31 +107,46 @@ fun LoginScreen(
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // Briefcase logo
+                Image(
+                    painter = painterResource(id = R.drawable.logo_icon),
+                    contentDescription = "RSR Jobs Logo",
+                    modifier = Modifier.size(80.dp)
+                )
+                Spacer(Modifier.height(14.dp))
+                // RSR bold title
+                Text(
+                    text = "RSR",
+                    color = White,
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 3.sp
+                )
+                // Orange accent bar
                 Box(
                     modifier = Modifier
-                        .size(88.dp)
-                        .clip(CircleShape)
-                        .background(White.copy(alpha = 0.18f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.rsr_logo),
-                        contentDescription = "Logo",
-                        modifier = Modifier.size(60.dp)
-                    )
-                }
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    text = "RSR Consultancy",
-                    color = White,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold
+                        .width(80.dp)
+                        .height(3.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(AccentOrange, AccentOrange.copy(alpha = 0.4f))
+                            )
+                        )
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
+                // JOBS spaced
+                Text(
+                    text = "J O B S",
+                    color = AccentOrange,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 5.sp
+                )
+                Spacer(Modifier.height(6.dp))
                 Text(
                     text = "Admin Portal",
-                    color = White.copy(alpha = 0.7f),
-                    fontSize = 13.sp
+                    color = White.copy(alpha = 0.6f),
+                    fontSize = 12.sp
                 )
             }
         }
