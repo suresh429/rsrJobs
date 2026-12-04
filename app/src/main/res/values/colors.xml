@@ -1,25 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!--<color name="colorPrimary">#008577</color>
-    <color name="colorPrimaryDark">#00574B</color>
-    <color name="colorAccent">#D81B60</color>-->
+    <!-- Brand Colors -->
+    <color name="colorPrimary">#1565C0</color>
+    <color name="colorPrimaryDark">#003c8f</color>
+    <color name="colorPrimaryLight">#5e92f3</color>
+    <color name="colorAccent">#FF6D00</color>
+    <color name="colorAccentDark">#c43c00</color>
 
-    <color name="colorPrimary">#030337</color>
-    <color name="colorPrimaryDark">#000027</color>
-    <color name="colorAccent">#ff6861</color>
-    <color name="greyColor">#C6C6C6</color>
+    <!-- Backgrounds -->
+    <color name="colorBackground">#F4F6F9</color>
+    <color name="colorSurface">#FFFFFF</color>
+    <color name="white">#FFFFFF</color>
 
-    <color name="bg_login">#26ae90</color>
-    <color name="bg_register">#2e3237</color>
-    <color name="bg_main">#428bca</color>
-    <color name="white">#ffffff</color>
-    <color name="input_login">#222222</color>
-    <color name="input_login_hint">#999999</color>
-    <color name="input_register">#888888</color>
-    <color name="input_register_bg">#3b4148</color>
-    <color name="input_register_hint">#5e6266</color>
-    <color name="btn_login">#26ae90</color>
-    <color name="btn_login_bg">#eceef1</color>
-    <color name="lbl_name">#333333</color>
-    <color name="btn_logut_bg">#ff6861</color>
+    <!-- Text -->
+    <color name="colorTextPrimary">#1A237E</color>
+    <color name="colorTextSecondary">#546E7A</color>
+    <color name="colorTextHint">#90A4AE</color>
+    <color name="lbl_name">#1A237E</color>
+
+    <!-- Inputs -->
+    <color name="input_login">#1A237E</color>
+    <color name="input_login_hint">#90A4AE</color>
+    <color name="input_register">#546E7A</color>
+    <color name="input_register_bg">#F4F6F9</color>
+    <color name="input_register_hint">#90A4AE</color>
+
+    <!-- UI Elements -->
+    <color name="greyColor">#BDBDBD</color>
+    <color name="colorDivider">#E0E0E0</color>
+    <color name="colorError">#D32F2F</color>
+
+    <!-- Legacy compat -->
+    <color name="bg_login">#1565C0</color>
+    <color name="bg_register">#1A237E</color>
+    <color name="bg_main">#1565C0</color>
+    <color name="btn_login">#FF6D00</color>
+    <color name="btn_login_bg">#F4F6F9</color>
+    <color name="btn_logut_bg">#D32F2F</color>
 </resources>
