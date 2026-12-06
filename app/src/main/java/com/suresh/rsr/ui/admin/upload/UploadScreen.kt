@@ -40,7 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,14 +61,16 @@ import com.suresh.rsr.ui.theme.White
 @Composable
 fun UploadSheetContent(
     onDismiss: () -> Unit,
+    editUpload: com.suresh.rsr.data.model.Upload? = null,
     viewModel: UploadViewModel = viewModel()
 ) {
     val isDark = isSystemInDarkTheme()
-    val context = LocalContext.current
     val isUploading by viewModel.isUploading.collectAsState()
     val uploadProgress by viewModel.uploadProgress.collectAsState()
     val uploadSuccess by viewModel.uploadSuccess.collectAsState()
     val uploadError by viewModel.uploadError.collectAsState()
+
+    val isEditMode = editUpload != null
 
     val textPrimary = if (isDark) TextOnDark else TextOnLight
     val fieldContainerColor = if (isDark) CardDark2 else Color(0xFFF5F8FF)
@@ -78,8 +79,8 @@ fun UploadSheetContent(
     val labelFocused = if (isDark) ElectricBlue else RichNavy
     val labelUnfocused = if (isDark) TextSub else TextSub
 
-    var jobType by rememberSaveable { mutableStateOf("") }
-    var description by rememberSaveable { mutableStateOf("") }
+    var jobType by rememberSaveable { mutableStateOf(editUpload?.jobType ?: "") }
+    var description by rememberSaveable { mutableStateOf(editUpload?.description ?: "") }
     var jobTypeError by rememberSaveable { mutableStateOf<String?>(null) }
     var descriptionError by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -99,26 +100,16 @@ fun UploadSheetContent(
             .padding(horizontal = 24.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
-        // Handle bar
-        Box(
-            modifier = Modifier
-                .width(40.dp)
-                .height(4.dp)
-                .align(Alignment.CenterHorizontally)
-                .clip(RoundedCornerShape(2.dp))
-                .background(TextSub.copy(alpha = 0.4f))
-        )
-
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(8.dp))
 
         Text(
-            text = "New Job Post",
+            text = if (isEditMode) "Edit Job Post" else "New Job Post",
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
             color = textPrimary
         )
         Text(
-            text = "Fill in the details below to publish",
+            text = if (isEditMode) "Update the details below" else "Fill in the details below to publish",
             fontSize = 13.sp,
             color = TextSub
         )
@@ -253,7 +244,10 @@ fun UploadSheetContent(
                         var valid = true
                         if (jobType.isBlank()) { jobTypeError = "Job title is required"; valid = false }
                         if (description.isBlank()) { descriptionError = "Description is required"; valid = false }
-                        if (valid) viewModel.uploadJob(null, jobType, description, context)
+                        if (valid) {
+                            if (isEditMode) viewModel.updateJob(editUpload!!, jobType, description)
+                            else viewModel.uploadJob(jobType, description)
+                        }
                     },
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
@@ -261,7 +255,7 @@ fun UploadSheetContent(
                     elevation = null
                 ) {
                     Text(
-                        text = "Publish Job Post",
+                        text = if (isEditMode) "Update Job Post" else "Publish Job Post",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = White

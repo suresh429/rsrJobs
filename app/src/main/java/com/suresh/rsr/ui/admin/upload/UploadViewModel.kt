@@ -1,13 +1,9 @@
 package com.suresh.rsr.ui.admin.upload
 
-import android.content.Context
-import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.firebase.database.FirebaseDatabase
-import com.google.firebase.storage.FirebaseStorage
+import com.google.firebase.firestore.FirebaseFirestore
 import com.suresh.rsr.Constants
-import com.suresh.rsr.R
 import com.suresh.rsr.data.model.Upload
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +19,7 @@ class UploadViewModel : ViewModel() {
     private val _isUploading = MutableStateFlow(false)
     val isUploading: StateFlow<Boolean> = _isUploading.asStateFlow()
 
+    // Kept for UI compatibility (progress bar in UploadScreen); always reports 100 instantly.
     private val _uploadProgress = MutableStateFlow(0)
     val uploadProgress: StateFlow<Int> = _uploadProgress.asStateFlow()
 
@@ -32,54 +29,34 @@ class UploadViewModel : ViewModel() {
     private val _uploadError = MutableStateFlow<String?>(null)
     val uploadError: StateFlow<String?> = _uploadError.asStateFlow()
 
-    private val storageRef = FirebaseStorage.getInstance().reference
-    private val dbRef = FirebaseDatabase.getInstance().getReference(Constants.DATABASE_PATH_UPLOADS)
+    private val firestore = FirebaseFirestore.getInstance()
+    private val jobsCollection = firestore.collection(Constants.FIRESTORE_JOBS_COLLECTION)
 
-    fun uploadJob(imageUri: Uri?, jobType: String, description: String, context: Context) {
+    fun uploadJob(jobType: String, description: String) {
         _isUploading.value = true
         _uploadError.value = null
         _uploadProgress.value = 0
 
         viewModelScope.launch {
             try {
-                val calendar = Calendar.getInstance()
-                val df = SimpleDateFormat("dd-MM-yyyy", Locale.getDefault())
-                val formattedDate = df.format(calendar.time)
+                val formattedDate = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+                    .format(Calendar.getInstance().time)
 
-                val resolvedUri = imageUri ?: Uri.parse(
-                    "android.resource://${context.packageName}/${R.drawable.rsr_logo}"
-                )
-
-                val fileName = if (imageUri != null) {
-                    Constants.STORAGE_PATH_UPLOADS + System.currentTimeMillis() + "." +
-                            getFileExtension(context, resolvedUri)
-                } else {
-                    Constants.STORAGE_PATH_UPLOADS + "rsr_logo." + getFileExtension(context, resolvedUri)
-                }
-
-                val sRef = storageRef.child(fileName)
-                val uploadTask = sRef.putFile(resolvedUri)
-
-                uploadTask.addOnProgressListener { taskSnapshot ->
-                    val progress = (100.0 * taskSnapshot.bytesTransferred / taskSnapshot.totalByteCount).toInt()
-                    _uploadProgress.value = progress
-                }
-
-                uploadTask.await()
-
-                val downloadUrl = sRef.downloadUrl.await()
-
-                val uploadId = dbRef.push().key ?: return@launch
+                val newDoc = jobsCollection.document()
                 val upload = Upload(
-                    id = uploadId,
+                    id = newDoc.id,
                     currentDate = formattedDate,
                     jobType = jobType,
                     description = description,
-                    url = downloadUrl.toString(),
-                    count = "0"
+                    url = "",
+                    count = 0L,
+                    createdAt = System.currentTimeMillis()
                 )
 
-                dbRef.child(uploadId).setValue(upload).await()
+                _uploadProgress.value = 50
+                newDoc.set(upload).await()
+                _uploadProgress.value = 100
+
                 _uploadSuccess.value = true
 
             } catch (e: Exception) {
@@ -90,15 +67,20 @@ class UploadViewModel : ViewModel() {
         }
     }
 
-    private fun getFileExtension(context: Context, uri: Uri): String {
-        val contentResolver = context.contentResolver
-        val mimeType = contentResolver.getType(uri)
-        return when {
-            mimeType == null -> "jpg"
-            mimeType.contains("png") -> "png"
-            mimeType.contains("gif") -> "gif"
-            mimeType.contains("webp") -> "webp"
-            else -> "jpg"
+    fun updateJob(upload: Upload, jobType: String, description: String) {
+        _isUploading.value = true
+        _uploadError.value = null
+        viewModelScope.launch {
+            try {
+                val id = upload.id ?: return@launch
+                val updated = upload.copy(jobType = jobType, description = description)
+                jobsCollection.document(id).set(updated).await()
+                _uploadSuccess.value = true
+            } catch (e: Exception) {
+                _uploadError.value = e.message ?: "Update failed"
+            } finally {
+                _isUploading.value = false
+            }
         }
     }
 

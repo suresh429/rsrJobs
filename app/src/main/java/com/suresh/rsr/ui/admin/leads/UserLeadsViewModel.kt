@@ -1,15 +1,16 @@
 package com.suresh.rsr.ui.admin.leads
 
 import androidx.lifecycle.ViewModel
-import com.google.firebase.database.DataSnapshot
-import com.google.firebase.database.DatabaseError
-import com.google.firebase.database.FirebaseDatabase
-import com.google.firebase.database.ValueEventListener
+import androidx.lifecycle.viewModelScope
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Query
 import com.suresh.rsr.Constants
 import com.suresh.rsr.data.model.UserLeads
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 class UserLeadsViewModel : ViewModel() {
 
@@ -19,9 +20,8 @@ class UserLeadsViewModel : ViewModel() {
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
-    private val dbRef = FirebaseDatabase.getInstance().getReference(Constants.DATABASE_PATH_LEADS)
-
-    private var leadsListener: ValueEventListener? = null
+    private val firestore = FirebaseFirestore.getInstance()
+    private val leadsCollection = firestore.collection(Constants.FIRESTORE_LEADS_COLLECTION)
 
     init {
         loadLeads()
@@ -29,45 +29,39 @@ class UserLeadsViewModel : ViewModel() {
 
     private fun loadLeads() {
         _isLoading.value = true
-
-        val listener = object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                _isLoading.value = false
-                if (snapshot.value != null) {
-                    val list = mutableListOf<UserLeads>()
-                    for (postSnapshot in snapshot.children) {
-                        val lead = postSnapshot.getValue(UserLeads::class.java)
-                        if (lead != null) {
-                            list.add(lead)
-                        }
-                    }
-                    _leads.value = list
-                } else {
-                    _leads.value = emptyList()
-                }
-            }
-
-            override fun onCancelled(error: DatabaseError) {
+        viewModelScope.launch {
+            try {
+                val snapshot = leadsCollection
+                    .orderBy("createdAt", Query.Direction.DESCENDING)
+                    .get()
+                    .await()
+                _leads.value = snapshot.documents.mapNotNull { it.toObject(UserLeads::class.java) }
+            } catch (_: Exception) {
+                _leads.value = emptyList()
+            } finally {
                 _isLoading.value = false
             }
         }
-
-        dbRef.addValueEventListener(listener)
-        leadsListener = listener
     }
 
     fun updateLead(lead: UserLeads) {
         val id = lead.id ?: return
-        dbRef.child(id).setValue(lead)
+        viewModelScope.launch {
+            try {
+                leadsCollection.document(id).set(lead).await()
+                // Reload so the updated review message shows in the list.
+                loadLeads()
+            } catch (_: Exception) { }
+        }
     }
 
     fun deleteLead(id: String) {
-        dbRef.child(id).removeValue()
-    }
-
-    override fun onCleared() {
-        super.onCleared()
-        leadsListener?.let { dbRef.removeEventListener(it) }
-        leadsListener = null
+        viewModelScope.launch {
+            try {
+                leadsCollection.document(id).delete().await()
+                // Update in-memory list immediately for instant UI feedback.
+                _leads.value = _leads.value.filter { it.id != id }
+            } catch (_: Exception) { }
+        }
     }
 }

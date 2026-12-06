@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,25 +18,29 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.RemoveRedEye
-import androidx.compose.material.icons.filled.Work
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularProgressIndicator // used by seed button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,24 +60,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import androidx.paging.LoadState
+import androidx.paging.compose.collectAsLazyPagingItems
 import com.google.firebase.auth.FirebaseAuth
 import com.suresh.rsr.data.model.Upload
 import com.suresh.rsr.ui.admin.upload.UploadSheetContent
 import com.suresh.rsr.ui.components.GradientTopBar
+import com.suresh.rsr.ui.components.PaginationFooter
 import com.suresh.rsr.ui.components.ShimmerJobList
 import com.suresh.rsr.ui.navigation.NavRoutes
-import com.suresh.rsr.ui.theme.AccentOrange
-import com.suresh.rsr.ui.theme.Amber400
-import com.suresh.rsr.ui.theme.AmberDark
 import com.suresh.rsr.ui.theme.AppGradients
-import com.suresh.rsr.ui.theme.Blue500
-import com.suresh.rsr.ui.theme.BrightBlue
 import com.suresh.rsr.ui.theme.CardDark1
-import com.suresh.rsr.ui.theme.DarkText
 import com.suresh.rsr.ui.theme.DividerDark
 import com.suresh.rsr.ui.theme.DividerLight
-import com.suresh.rsr.ui.theme.Navy900
-import com.suresh.rsr.ui.theme.Orange500
+import com.suresh.rsr.ui.theme.ElectricBlue
 import com.suresh.rsr.ui.theme.RichNavy
 import com.suresh.rsr.ui.theme.SlateText
 import com.suresh.rsr.ui.theme.TextOnDark
@@ -86,10 +88,40 @@ fun AdminMainScreen(
     viewModel: AdminViewModel = viewModel()
 ) {
     val isDark = isSystemInDarkTheme()
-    val uploads by viewModel.uploads.collectAsState()
-    val isLoading by viewModel.isLoading.collectAsState()
+    val jobs = viewModel.jobs.collectAsLazyPagingItems()
+    val isSeeding by viewModel.isSeeding.collectAsState()
+
     var showUploadSheet by rememberSaveable { mutableStateOf(false) }
+    var editUpload by remember { mutableStateOf<Upload?>(null) }
+    var kebabUpload by remember { mutableStateOf<Upload?>(null) }
+    var uploadSheetWasOpen by remember { mutableStateOf(false) }
+
     val uploadSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val kebabSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // Refresh after delete.
+    LaunchedEffect(Unit) {
+        viewModel.jobDeleted.collect { jobs.refresh() }
+    }
+
+    // Refresh after seed completes.
+    LaunchedEffect(Unit) {
+        viewModel.seedDone.collect {
+            jobs.refresh()
+            snackbarHostState.showSnackbar("50 mock jobs added!")
+        }
+    }
+
+    // Refresh the paged list whenever the upload/edit sheet is closed after being open.
+    LaunchedEffect(showUploadSheet) {
+        if (showUploadSheet) {
+            uploadSheetWasOpen = true
+        } else if (uploadSheetWasOpen) {
+            uploadSheetWasOpen = false
+            jobs.refresh()
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -97,9 +129,30 @@ fun AdminMainScreen(
             .background(AppGradients.backgroundBrush(isDark))
     ) {
         GradientTopBar(
-            title = "ADMIN",
+            title = "Admin Portal",
             isDark = isDark,
+            showLogo = true,
             actions = {
+                // ── Seed button (remove once pagination is verified) ──────────
+                IconButton(
+                    onClick = { viewModel.seedMockData() },
+                    enabled = !isSeeding
+                ) {
+                    if (isSeeding) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            color = White,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.BugReport,
+                            contentDescription = "Seed test data",
+                            tint = White
+                        )
+                    }
+                }
+                // ─────────────────────────────────────────────────────────────
                 IconButton(onClick = {
                     navController.navigate(NavRoutes.UserLeads.route)
                 }) {
@@ -130,10 +183,10 @@ fun AdminMainScreen(
                 .fillMaxWidth()
         ) {
             when {
-                isLoading && uploads.isEmpty() -> {
+                jobs.loadState.refresh is LoadState.Loading && jobs.itemCount == 0 -> {
                     ShimmerJobList(isDark = isDark)
                 }
-                uploads.isEmpty() -> {
+                jobs.itemCount == 0 -> {
                     Text(
                         text = "No Posts Added",
                         modifier = Modifier
@@ -146,20 +199,37 @@ fun AdminMainScreen(
                 }
                 else -> {
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .navigationBarsPadding(),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding = PaddingValues(
-                            start = 16.dp,
-                            end = 16.dp,
+                            start = 8.dp,
+                            end = 8.dp,
                             top = 8.dp,
                             bottom = 88.dp
                         )
                     ) {
-                        items(uploads.reversed()) { upload ->
-                            AdminJobCard(
-                                upload = upload,
-                                isDark = isDark,
-                                onDelete = { viewModel.deleteUpload(upload) }
+                        items(
+                            count = jobs.itemCount,
+                            key = { index -> jobs.peek(index)?.id ?: index }
+                        ) { index ->
+                            val upload = jobs[index]
+                            if (upload != null) {
+                                AdminJobCard(
+                                    upload = upload,
+                                    isDark = isDark,
+                                    onKebab = { kebabUpload = upload }
+                                )
+                            }
+                        }
+
+                        // Pagination footer: shimmer / error+retry / end-of-list
+                        item {
+                            PaginationFooter(
+                                appendState = jobs.loadState.append,
+                                onRetry = { jobs.retry() },
+                                isDark = isDark
                             )
                         }
                     }
@@ -176,7 +246,7 @@ fun AdminMainScreen(
                     .shadow(6.dp, CircleShape)
                     .clip(CircleShape)
                     .background(AppGradients.fabBrush(isDark))
-                    .clickable { showUploadSheet = true },
+                    .clickable { editUpload = null; showUploadSheet = true },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -186,6 +256,13 @@ fun AdminMainScreen(
                     modifier = Modifier.size(24.dp)
                 )
             }
+
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+            )
         }
     }
 
@@ -193,12 +270,118 @@ fun AdminMainScreen(
         ModalBottomSheet(
             onDismissRequest = { showUploadSheet = false },
             sheetState = uploadSheetState,
-            containerColor = if (isDark) com.suresh.rsr.ui.theme.CardDark1 else com.suresh.rsr.ui.theme.White
+            containerColor = if (isDark) CardDark1 else White
         ) {
-            UploadSheetContent(onDismiss = { showUploadSheet = false })
+            UploadSheetContent(
+                onDismiss = { showUploadSheet = false; editUpload = null },
+                editUpload = editUpload
+            )
+        }
+    }
+
+    // Kebab action sheet
+    if (kebabUpload != null) {
+        ModalBottomSheet(
+            onDismissRequest = { kebabUpload = null },
+            sheetState = kebabSheetState,
+            containerColor = if (isDark) CardDark1 else White
+        ) {
+            KebabSheetContent(
+                isDark = isDark,
+                onEdit = {
+                    editUpload = kebabUpload
+                    kebabUpload = null
+                    showUploadSheet = true
+                },
+                onDelete = {
+                    kebabUpload?.id?.let { id -> viewModel.deleteJob(id) }
+                    kebabUpload = null
+                }
+            )
         }
     }
 }
+
+@Composable
+private fun KebabSheetContent(isDark: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
+    val dividerColor = if (isDark) DividerDark else DividerLight
+    val textPrimary  = if (isDark) TextOnDark else TextOnLight
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(bottom = 16.dp)
+    ) {
+        // Edit row
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onEdit() }
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (isDark) ElectricBlue.copy(alpha = 0.15f) else RichNavy.copy(alpha = 0.08f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Edit, contentDescription = null,
+                    tint = if (isDark) ElectricBlue else RichNavy,
+                    modifier = Modifier.size(18.dp))
+            }
+            Spacer(Modifier.width(16.dp))
+            Column {
+                Text("Edit Post", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = textPrimary)
+                Text("Update job title or description", fontSize = 12.sp, color = TextSub)
+            }
+        }
+
+        // Divider
+        Box(modifier = Modifier.fillMaxWidth().height(0.8.dp).padding(horizontal = 24.dp).background(dividerColor))
+
+        // Delete row
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onDelete() }
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(com.suresh.rsr.ui.theme.Red500.copy(alpha = 0.1f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Delete, contentDescription = null,
+                    tint = com.suresh.rsr.ui.theme.Red500,
+                    modifier = Modifier.size(18.dp))
+            }
+            Spacer(Modifier.width(16.dp))
+            Column {
+                Text("Delete Post", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = com.suresh.rsr.ui.theme.Red500)
+                Text("This action cannot be undone", fontSize = 12.sp, color = TextSub)
+            }
+        }
+    }
+}
+
+private val adminAvatarGradients = listOf(
+    listOf(Color(0xFF1B3A6B), Color(0xFF1A73E8)),
+    listOf(Color(0xFFFF6B2B), Color(0xFFFF9A5C)),
+    listOf(Color(0xFF1B6B3A), Color(0xFF34A853)),
+    listOf(Color(0xFF6B1B6B), Color(0xFFAB47BC)),
+    listOf(Color(0xFF6B1B1B), Color(0xFFE53935)),
+    listOf(Color(0xFF1B5A6B), Color(0xFF00ACC1)),
+    listOf(Color(0xFF4A3A1B), Color(0xFFFFA726)),
+)
+
+private fun adminAvatarBrushFor(title: String?) =
+    adminAvatarGradients[(title?.hashCode()?.let { Math.abs(it) } ?: 0) % adminAvatarGradients.size]
 
 private fun adminJobInitials(title: String?): String {
     if (title.isNullOrBlank()) return "JB"
@@ -210,92 +393,105 @@ private fun adminJobInitials(title: String?): String {
 }
 
 @Composable
-fun AdminJobCard(upload: Upload, isDark: Boolean, onDelete: () -> Unit) {
+fun AdminJobCard(upload: Upload, isDark: Boolean, onKebab: () -> Unit) {
     val textPrimary  = if (isDark) TextOnDark else TextOnLight
     val cardBg       = if (isDark) CardDark1 else White
     val dividerColor = if (isDark) DividerDark else DividerLight
     val initials     = adminJobInitials(upload.jobType)
-    val avatarBrush  = Brush.linearGradient(listOf(RichNavy, BrightBlue))
+    val avatarColors = adminAvatarBrushFor(upload.jobType)
+    val avatarBrush  = Brush.linearGradient(avatarColors)
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(6.dp, RoundedCornerShape(16.dp))
+            .shadow(5.dp, RoundedCornerShape(16.dp))
             .clip(RoundedCornerShape(16.dp))
             .background(cardBg)
     ) {
-        // Orange top accent line
+        // Left accent bar — matches avatar gradient
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(3.dp)
-                .background(Brush.horizontalGradient(listOf(AccentOrange, AccentOrange.copy(alpha = 0.3f))))
+                .width(4.dp)
+                .fillMaxHeight()
+                .align(Alignment.CenterStart)
+                .background(Brush.verticalGradient(avatarColors))
         )
 
-        Column(modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 18.dp, bottom = 14.dp)) {
+        Column(modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 14.dp, bottom = 10.dp)) {
 
-            // ── Header: avatar + title + delete ───────────────────────
-            Row(verticalAlignment = Alignment.Top) {
+            // ── Header: avatar + title + kebab ───────────────────────
+            Row(verticalAlignment = Alignment.CenterVertically) {
 
                 // Square letter avatar
                 Box(
                     modifier = Modifier
-                        .size(52.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(8.dp))
                         .background(avatarBrush),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = initials,
                         color = White,
-                        fontSize = 18.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Black,
-                        letterSpacing = 1.sp
+                        letterSpacing = 0.5.sp
                     )
                 }
 
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(10.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
                     // Job title
                     Text(
                         text = upload.jobType ?: "Job Opening",
-                        fontSize = 16.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(Modifier.height(4.dp))
-                    // Date below title
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Default.CalendarToday,
-                            contentDescription = null,
-                            tint = TextSub,
-                            modifier = Modifier.size(11.dp)
-                        )
-                        Spacer(Modifier.width(3.dp))
-                        Text(
-                            text = upload.currentDate ?: "",
-                            fontSize = 11.sp,
-                            color = TextSub
-                        )
+                    // Date + Views pills side by side
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(40.dp))
+                                .background(Brush.horizontalGradient(listOf(Color(0xFF1B3A6B), Color(0xFF1A73E8))))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.CalendarToday, null, tint = White, modifier = Modifier.size(8.dp))
+                                Spacer(Modifier.width(3.dp))
+                                Text(upload.currentDate ?: "", fontSize = 8.sp, color = White, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(40.dp))
+                                .background(Brush.horizontalGradient(listOf(Color(0xFFFF6B2B), Color(0xFFFF9A5C))))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.RemoveRedEye, null, tint = White, modifier = Modifier.size(8.dp))
+                                Spacer(Modifier.width(3.dp))
+                                Text("${upload.count} views", fontSize = 8.sp, color = White, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
                     }
                 }
 
-                // Delete button
-                IconButton(onClick = onDelete) {
+                // Kebab icon
+                IconButton(onClick = onKebab) {
                     Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = "Delete",
-                        tint = com.suresh.rsr.ui.theme.Red500,
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = "Options",
+                        tint = TextSub,
                         modifier = Modifier.size(20.dp)
                     )
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -303,48 +499,18 @@ fun AdminJobCard(upload: Upload, isDark: Boolean, onDelete: () -> Unit) {
                     .height(0.8.dp)
                     .background(dividerColor)
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
 
             // ── Description ───────────────────────────────────────────
             Text(
                 text = upload.description ?: "",
-                fontSize = 13.sp,
+                fontSize = 12.sp,
                 color = textPrimary.copy(alpha = 0.85f),
                 maxLines = 2,
-                lineHeight = 20.sp,
+                lineHeight = 18.sp,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(end = 12.dp)
             )
-
-            Spacer(Modifier.height(12.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(end = 12.dp)
-                    .height(0.8.dp)
-                    .background(dividerColor)
-            )
-            Spacer(Modifier.height(10.dp))
-
-            // ── Footer: views ─────────────────────────────────────────
-            Row(
-                modifier = Modifier.padding(end = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    Icons.Default.RemoveRedEye,
-                    contentDescription = null,
-                    tint = if (isDark) AmberDark else Orange500,
-                    modifier = Modifier.size(13.dp)
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = "${upload.count ?: "0"} views",
-                    fontSize = 12.sp,
-                    color = if (isDark) AmberDark else Orange500,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
         }
     }
 }
