@@ -1,10 +1,17 @@
 package com.suresh.rsr.ui.admin.enquiries
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,11 +23,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shield
@@ -30,11 +38,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -44,7 +57,6 @@ import androidx.navigation.NavController
 import com.suresh.rsr.data.model.ServiceEnquiry
 import com.suresh.rsr.ui.components.GradientTopBar
 import com.suresh.rsr.ui.components.ShimmerJobList
-import com.suresh.rsr.ui.theme.AppGradients
 import com.suresh.rsr.ui.theme.CardDark1
 import com.suresh.rsr.ui.theme.DividerDark
 import com.suresh.rsr.ui.theme.DividerLight
@@ -53,9 +65,6 @@ import com.suresh.rsr.ui.theme.TextOnDark
 import com.suresh.rsr.ui.theme.TextOnLight
 import com.suresh.rsr.ui.theme.TextSub
 import com.suresh.rsr.ui.theme.White
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @Composable
 fun ServiceEnquiriesScreen(
@@ -67,13 +76,16 @@ fun ServiceEnquiriesScreen(
     val enquiries by viewModel.enquiries.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
 
+    // Group enquiries by service subject
+    val grouped = enquiries.groupBy { it.subject }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(AppGradients.backgroundBrush(isDark))
+            .background(com.suresh.rsr.ui.theme.AppGradients.backgroundBrush(isDark))
     ) {
         GradientTopBar(
-            title = "Service Enquiries",
+            title = "Enquiries",
             isDark = isDark,
             showLogo = true,
             onBackClick = if (isShellTab) null else ({ navController.popBackStack() }),
@@ -86,9 +98,8 @@ fun ServiceEnquiriesScreen(
 
         Box(modifier = Modifier.weight(1f)) {
             when {
-                isLoading -> {
-                    ShimmerJobList(isDark = isDark)
-                }
+                isLoading -> ShimmerJobList(isDark = isDark)
+
                 enquiries.isEmpty() -> {
                     Text(
                         text = "No enquiries yet",
@@ -98,21 +109,23 @@ fun ServiceEnquiriesScreen(
                         textAlign = TextAlign.Center
                     )
                 }
+
                 else -> {
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxSize()
                             .navigationBarsPadding(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(
                             start = 12.dp, end = 12.dp, top = 10.dp, bottom = 20.dp
                         )
                     ) {
-                        items(enquiries, key = { it.id ?: it.createdAt.toString() }) { enquiry ->
-                            EnquiryCard(
-                                enquiry = enquiry,
+                        items(grouped.entries.toList(), key = { it.key }) { (subject, users) ->
+                            ServiceGroupCard(
+                                subject = subject,
+                                users = users,
                                 isDark = isDark,
-                                onDelete = { enquiry.id?.let { viewModel.delete(it) } }
+                                onDelete = { id -> viewModel.delete(id) }
                             )
                         }
                     }
@@ -123,18 +136,22 @@ fun ServiceEnquiriesScreen(
 }
 
 @Composable
-private fun EnquiryCard(enquiry: ServiceEnquiry, isDark: Boolean, onDelete: () -> Unit) {
-    val cardBg = if (isDark) CardDark1 else White
-    val textPrimary = if (isDark) TextOnDark else TextOnLight
+private fun ServiceGroupCard(
+    subject: String,
+    users: List<ServiceEnquiry>,
+    isDark: Boolean,
+    onDelete: (String) -> Unit
+) {
+    val cardBg  = if (isDark) CardDark1 else White
     val divider = if (isDark) DividerDark else DividerLight
-    val dateStr = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault())
-        .format(Date(enquiry.createdAt))
+    val textPrimary = if (isDark) TextOnDark else TextOnLight
+    var expanded by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(3.dp, RoundedCornerShape(14.dp))
-            .clip(RoundedCornerShape(14.dp))
+            .shadow(3.dp, RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(cardBg)
     ) {
         // Top accent
@@ -143,78 +160,211 @@ private fun EnquiryCard(enquiry: ServiceEnquiry, isDark: Boolean, onDelete: () -
                 .fillMaxWidth()
                 .height(3.dp)
                 .align(Alignment.TopCenter)
-                .background(
-                    androidx.compose.ui.graphics.Brush.horizontalGradient(
-                        listOf(Color(0xFF1A73E8), Color(0xFF1B3A6B))
-                    )
-                )
+                .background(Brush.horizontalGradient(listOf(Color(0xFF1A73E8), Color(0xFF1B3A6B))))
         )
 
-        Column(modifier = Modifier.padding(14.dp)) {
-
-            // Subject + delete
-            Row(verticalAlignment = Alignment.Top) {
+        Column {
+            // ── Service header row (always visible, tap to expand) ────
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded }
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Shield icon badge
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(42.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(Color(0xFF1A73E8).copy(alpha = if (isDark) 0.25f else 0.1f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.Shield, null, tint = Color(0xFF1A73E8), modifier = Modifier.size(20.dp))
+                    Icon(
+                        Icons.Default.Shield,
+                        contentDescription = null,
+                        tint = Color(0xFF1A73E8),
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
-                Spacer(Modifier.width(10.dp))
+
+                Spacer(Modifier.width(12.dp))
+
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = enquiry.subject,
+                        text = subject,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (isDark) Color(0xFF90CAFF) else RichNavy,
                         lineHeight = 18.sp
                     )
-                    Spacer(Modifier.height(2.dp))
-                    Text(dateStr, fontSize = 10.sp, color = TextSub)
+                    Spacer(Modifier.height(3.dp))
+                    // User count badge
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(
+                                if (users.size > 1) Color(0xFFE53935).copy(alpha = 0.12f)
+                                else Color(0xFF1A73E8).copy(alpha = 0.1f)
+                            )
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "${users.size} ${if (users.size == 1) "enquiry" else "enquiries"}",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (users.size > 1) Color(0xFFE53935) else Color(0xFF1A73E8)
+                        )
+                    }
                 }
-                IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.Delete, null, tint = Color(0xFFE53935), modifier = Modifier.size(18.dp))
-                }
+
+                Icon(
+                    imageVector = if (expanded) Icons.Default.KeyboardArrowUp
+                                  else Icons.Default.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = TextSub,
+                    modifier = Modifier.size(22.dp)
+                )
             }
 
-            Spacer(Modifier.height(10.dp))
-            Box(modifier = Modifier.fillMaxWidth().height(0.8.dp).background(divider))
-            Spacer(Modifier.height(10.dp))
-
-            // Contact info
-            InfoRow(Icons.Default.Person, enquiry.name, textPrimary)
-            Spacer(Modifier.height(4.dp))
-            InfoRow(Icons.Default.Email, enquiry.email, textPrimary)
-            Spacer(Modifier.height(4.dp))
-            InfoRow(Icons.Default.Phone, enquiry.phone, textPrimary)
-
-            if (enquiry.message.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
-                Box(modifier = Modifier.fillMaxWidth().height(0.8.dp).background(divider))
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = enquiry.message,
-                    fontSize = 13.sp,
-                    color = textPrimary.copy(alpha = 0.8f),
-                    lineHeight = 19.sp
-                )
+            // ── Expandable user list ──────────────────────────────────
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(),
+                exit = shrinkVertically()
+            ) {
+                Column {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(0.8.dp)
+                            .background(divider)
+                    )
+                    users.forEachIndexed { index, enquiry ->
+                        UserEnquiryRow(
+                            enquiry = enquiry,
+                            isDark = isDark,
+                            textPrimary = textPrimary,
+                            onDelete = { enquiry.id?.let { onDelete(it) } }
+                        )
+                        if (index < users.lastIndex) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp)
+                                    .height(0.8.dp)
+                                    .background(divider)
+                            )
+                        }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun InfoRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    value: String,
-    textColor: Color
+private fun UserEnquiryRow(
+    enquiry: ServiceEnquiry,
+    isDark: Boolean,
+    textPrimary: Color,
+    onDelete: () -> Unit
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = TextSub, modifier = Modifier.size(14.dp))
+    val context = LocalContext.current
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Name initial circle
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(
+                    Brush.linearGradient(listOf(Color(0xFF34A853), Color(0xFF1B6B3A)))
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = enquiry.name.firstOrNull()?.uppercaseChar()?.toString() ?: "?",
+                color = White,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        Spacer(Modifier.width(10.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = enquiry.name.ifBlank { "Unknown" },
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = textPrimary
+            )
+            Spacer(Modifier.height(1.dp))
+            Text(
+                text = enquiry.phone.ifBlank { "—" },
+                fontSize = 12.sp,
+                color = TextSub
+            )
+            if (enquiry.message.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = enquiry.message,
+                    fontSize = 11.sp,
+                    color = TextSub,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+            }
+        }
+
         Spacer(Modifier.width(6.dp))
-        Text(value, fontSize = 13.sp, color = textColor)
+
+        // Call button
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(Brush.linearGradient(listOf(Color(0xFF34A853), Color(0xFF1B6B3A))))
+                .clickable {
+                    if (enquiry.phone.isNotBlank()) {
+                        context.startActivity(
+                            Intent(Intent.ACTION_DIAL, Uri.parse("tel:${enquiry.phone}"))
+                        )
+                    }
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Default.Phone,
+                contentDescription = "Call",
+                tint = White,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+
+        Spacer(Modifier.width(6.dp))
+
+        // Delete button
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(Color(0xFFE53935).copy(alpha = 0.1f))
+                .clickable { onDelete() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Default.Delete,
+                contentDescription = "Delete",
+                tint = Color(0xFFE53935),
+                modifier = Modifier.size(18.dp)
+            )
+        }
     }
 }

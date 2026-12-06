@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,28 +25,39 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.RemoveRedEye
+import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Work
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,6 +89,10 @@ import com.suresh.rsr.ui.theme.RichNavy
 import com.suresh.rsr.ui.theme.TextOnDark
 import com.suresh.rsr.ui.theme.TextOnLight
 import com.suresh.rsr.ui.theme.TextSub
+import com.suresh.rsr.ui.services.ServicesViewModel
+import com.suresh.rsr.ui.theme.Blue500
+import com.suresh.rsr.ui.theme.Navy900
+import com.suresh.rsr.ui.theme.Slate700
 import com.suresh.rsr.ui.theme.White
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -85,7 +101,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun HomeScreen(
     navController: NavController,
-    viewModel: HomeViewModel = viewModel()
+    viewModel: HomeViewModel = viewModel(),
+    enquiryViewModel: ServicesViewModel = viewModel()
 ) {
     val isDark = isSystemInDarkTheme()
     val context = LocalContext.current
@@ -99,6 +116,24 @@ fun HomeScreen(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showBottomSheet by remember { mutableStateOf(false) }
     var doubleBackToExitPressedOnce by remember { mutableStateOf(false) }
+
+    // Enquiry sheet state
+    var showEnquirySheet by remember { mutableStateOf(false) }
+    var enquirySubject by remember { mutableStateOf("") }
+    val enquirySheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val isSubmitting by enquiryViewModel.isSubmitting.collectAsState()
+
+    LaunchedEffect(Unit) {
+        enquiryViewModel.submitSuccess.collect {
+            showEnquirySheet = false
+            snackbarHostState.showSnackbar("Enquiry sent successfully!")
+        }
+    }
+    LaunchedEffect(Unit) {
+        enquiryViewModel.submitError.collect { msg ->
+            snackbarHostState.showSnackbar(msg)
+        }
+    }
 
     BackHandler {
         if (doubleBackToExitPressedOnce) {
@@ -231,7 +266,32 @@ fun HomeScreen(
             sheetState = sheetState,
             containerColor = if (isDark) CardDark1 else White
         ) {
-            JobDetailSheet(upload = selectedUpload!!, isDark = isDark)
+            JobDetailSheet(
+                upload = selectedUpload!!,
+                isDark = isDark,
+                onEnquiry = {
+                    showBottomSheet = false
+                    enquirySubject = selectedUpload?.jobType ?: ""
+                    showEnquirySheet = true
+                }
+            )
+        }
+    }
+
+    if (showEnquirySheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showEnquirySheet = false },
+            sheetState = enquirySheetState,
+            containerColor = if (isDark) CardDark1 else White
+        ) {
+            JobEnquiryForm(
+                subject = enquirySubject,
+                isDark = isDark,
+                isSubmitting = isSubmitting,
+                onSubmit = { name, email, phone, message ->
+                    enquiryViewModel.submitEnquiry(name, email, phone, enquirySubject, message)
+                }
+            )
         }
     }
 }
@@ -394,8 +454,8 @@ fun JobCard(upload: Upload, isDark: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-fun JobDetailSheet(upload: Upload, isDark: Boolean) {
-    val textPrimary = if (isDark) TextOnDark else TextOnLight
+fun JobDetailSheet(upload: Upload, isDark: Boolean, onEnquiry: () -> Unit) {
+    val textPrimary  = if (isDark) TextOnDark else TextOnLight
     val dividerColor = if (isDark) DividerDark else DividerLight
 
     Column(
@@ -406,7 +466,6 @@ fun JobDetailSheet(upload: Upload, isDark: Boolean) {
     ) {
         Spacer(Modifier.height(8.dp))
 
-        // Job title
         Text(
             text = upload.jobType ?: "Job Opening",
             fontSize = 20.sp,
@@ -416,7 +475,6 @@ fun JobDetailSheet(upload: Upload, isDark: Boolean) {
 
         Spacer(Modifier.height(12.dp))
 
-        // Date row
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.CalendarToday, null, tint = TextSub, modifier = Modifier.size(14.dp))
             Spacer(Modifier.width(6.dp))
@@ -441,6 +499,162 @@ fun JobDetailSheet(upload: Upload, isDark: Boolean) {
             lineHeight = 24.sp
         )
 
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(20.dp))
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(dividerColor))
+        Spacer(Modifier.height(16.dp))
+
+        // Enquiry button
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(
+                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        listOf(Color(0xFF1A73E8), Color(0xFF1B3A6B))
+                    )
+                )
+                .clickable { onEnquiry() },
+            contentAlignment = Alignment.Center
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Send, contentDescription = null, tint = White, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Send Enquiry", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = White)
+            }
+        }
+
+        Spacer(Modifier.height(20.dp))
+    }
+}
+
+@Composable
+private fun JobEnquiryForm(
+    subject: String,
+    isDark: Boolean,
+    isSubmitting: Boolean,
+    onSubmit: (name: String, email: String, phone: String, message: String) -> Unit
+) {
+    var name    by rememberSaveable { mutableStateOf("") }
+    var email   by rememberSaveable { mutableStateOf("") }
+    var phone   by rememberSaveable { mutableStateOf("") }
+    var message by rememberSaveable { mutableStateOf("") }
+
+    val textPrimary = if (isDark) TextOnDark else TextOnLight
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor   = if (isDark) Slate700 else White,
+        unfocusedContainerColor = if (isDark) Slate700 else White,
+        focusedBorderColor      = if (isDark) Blue500 else Navy900,
+        unfocusedBorderColor    = if (isDark) Blue500.copy(alpha = 0.5f) else Navy900.copy(alpha = 0.4f),
+        focusedLabelColor       = if (isDark) Blue500 else Navy900,
+        unfocusedLabelColor     = if (isDark) Blue500.copy(alpha = 0.7f) else Navy900.copy(alpha = 0.6f),
+        disabledContainerColor  = if (isDark) Slate700.copy(alpha = 0.6f) else Color(0xFFF5F5F5),
+        disabledBorderColor     = if (isDark) Blue500.copy(alpha = 0.3f) else Navy900.copy(alpha = 0.2f),
+        disabledLabelColor      = TextSub,
+        disabledTextColor       = textPrimary
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = "Send Enquiry",
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            color = textPrimary
+        )
+        Text(
+            text = subject,
+            fontSize = 13.sp,
+            color = Color(0xFF1A73E8),
+            fontWeight = FontWeight.SemiBold
+        )
+
+        Spacer(Modifier.height(4.dp))
+
+        // Subject (read-only)
+        OutlinedTextField(
+            value = subject,
+            onValueChange = {},
+            label = { Text("Service / Subject") },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = false,
+            singleLine = true,
+            colors = fieldColors
+        )
+
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text("Full Name") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            colors = fieldColors
+        )
+
+        OutlinedTextField(
+            value = email,
+            onValueChange = { email = it },
+            label = { Text("Email") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            colors = fieldColors
+        )
+
+        OutlinedTextField(
+            value = phone,
+            onValueChange = { phone = it },
+            label = { Text("Mobile Number") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            colors = fieldColors
+        )
+
+        OutlinedTextField(
+            value = message,
+            onValueChange = { message = it },
+            label = { Text("Message") },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(100.dp),
+            maxLines = 4,
+            colors = fieldColors
+        )
+
+        Spacer(Modifier.height(4.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(
+                    Brush.horizontalGradient(listOf(Color(0xFFE53935), Color(0xFFB71C1C)))
+                )
+                .clickable(enabled = !isSubmitting) {
+                    onSubmit(name, email, phone, message)
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            if (isSubmitting) {
+                CircularProgressIndicator(color = White, modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Send, null, tint = White, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("SEND ENQUIRY", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = White)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
     }
 }
