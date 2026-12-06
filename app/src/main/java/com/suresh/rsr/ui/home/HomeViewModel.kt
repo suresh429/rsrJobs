@@ -25,7 +25,12 @@ class HomeViewModel : ViewModel() {
 
     // Jobs ordered newest-first; Paging 3 handles page loading automatically.
     val jobs: Flow<PagingData<Upload>> = Pager(
-        config = PagingConfig(pageSize = 20, enablePlaceholders = false),
+        config = PagingConfig(
+            pageSize = 20,
+            initialLoadSize = 20,   // default is pageSize×3 = 60 — locks it to one page
+            prefetchDistance = 3,   // start fetching next page when 3 items from bottom
+            enablePlaceholders = false
+        ),
         pagingSourceFactory = {
             JobsPagingSource(
                 firestore.collection(Constants.FIRESTORE_JOBS_COLLECTION)
