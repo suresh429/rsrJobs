@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.RemoveRedEye
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.CircularProgressIndicator // used by seed button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -153,6 +154,15 @@ fun AdminMainScreen(
                     }
                 }
                 // ─────────────────────────────────────────────────────────────
+                IconButton(onClick = {
+                    navController.navigate(NavRoutes.ServiceEnquiries.route)
+                }) {
+                    Icon(
+                        imageVector = Icons.Default.Shield,
+                        contentDescription = "Service Enquiries",
+                        tint = White
+                    )
+                }
                 IconButton(onClick = {
                     navController.navigate(NavRoutes.UserLeads.route)
                 }) {

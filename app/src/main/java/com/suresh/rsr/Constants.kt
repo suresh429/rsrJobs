@@ -4,4 +4,5 @@ object Constants {
     const val STORAGE_PATH_UPLOADS = "uploads/"
     const val FIRESTORE_JOBS_COLLECTION = "jobs"
     const val FIRESTORE_LEADS_COLLECTION = "leads"
+    const val FIRESTORE_ENQUIRIES_COLLECTION = "service_enquiries"
 }

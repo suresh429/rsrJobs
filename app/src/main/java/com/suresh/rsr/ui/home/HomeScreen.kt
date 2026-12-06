@@ -25,9 +25,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.RemoveRedEye
+import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,12 +53,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -73,7 +73,6 @@ import com.suresh.rsr.ui.theme.AppGradients
 import com.suresh.rsr.ui.theme.CardDark1
 import com.suresh.rsr.ui.theme.DividerDark
 import com.suresh.rsr.ui.theme.DividerLight
-import com.suresh.rsr.ui.theme.ElectricBlue
 import com.suresh.rsr.ui.theme.RichNavy
 import com.suresh.rsr.ui.theme.TextOnDark
 import com.suresh.rsr.ui.theme.TextOnLight
@@ -160,15 +159,13 @@ fun HomeScreen(
                     }
                     else -> {
                         LazyColumn(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .navigationBarsPadding(),
+                            modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                             contentPadding = PaddingValues(
                                 start = 8.dp,
                                 end = 8.dp,
                                 top = 8.dp,
-                                bottom = 90.dp
+                                bottom = 80.dp  // clears the FAB
                             )
                         ) {
                             items(
@@ -240,139 +237,158 @@ fun HomeScreen(
 }
 
 private val avatarGradients = listOf(
-    listOf(Color(0xFF1B3A6B), Color(0xFF1A73E8)), // navy → blue
-    listOf(Color(0xFFFF6B2B), Color(0xFFFF9A5C)), // orange → amber
-    listOf(Color(0xFF1B6B3A), Color(0xFF34A853)), // dark green → green
-    listOf(Color(0xFF6B1B6B), Color(0xFFAB47BC)), // purple → violet
-    listOf(Color(0xFF6B1B1B), Color(0xFFE53935)), // dark red → red
-    listOf(Color(0xFF1B5A6B), Color(0xFF00ACC1)), // teal dark → teal
-    listOf(Color(0xFF4A3A1B), Color(0xFFFFA726)), // brown → amber
+    listOf(Color(0xFF1A73E8), Color(0xFF0D47A1)),
+    listOf(Color(0xFFFF6B2B), Color(0xFFE65100)),
+    listOf(Color(0xFF34A853), Color(0xFF1B6B3A)),
+    listOf(Color(0xFFAB47BC), Color(0xFF6A1B9A)),
+    listOf(Color(0xFFE53935), Color(0xFFB71C1C)),
+    listOf(Color(0xFF00ACC1), Color(0xFF006064)),
+    listOf(Color(0xFFFFA726), Color(0xFFE65100)),
 )
 
-private fun avatarBrushFor(title: String?): List<Color> {
+private fun avatarColorsFor(title: String?): List<Color> {
     val index = (title?.hashCode()?.let { Math.abs(it) } ?: 0) % avatarGradients.size
     return avatarGradients[index]
 }
 
-private fun jobInitials(title: String?): String {
-    if (title.isNullOrBlank()) return "JB"
-    val words = title.trim().split("\\s+".toRegex())
-    return if (words.size >= 2)
-        "${words[0].first().uppercaseChar()}${words[1].first().uppercaseChar()}"
-    else
-        title.take(2).uppercase()
+private fun jobFirstLetter(title: String?): String {
+    if (title.isNullOrBlank()) return "J"
+    return title.trim().first().uppercaseChar().toString()
 }
 
 @Composable
 fun JobCard(upload: Upload, isDark: Boolean, onClick: () -> Unit) {
-    val textPrimary = if (isDark) TextOnDark else TextOnLight
-    val cardBg      = if (isDark) CardDark1 else White
+    val textPrimary  = if (isDark) TextOnDark else TextOnLight
+    val cardBg       = if (isDark) CardDark1 else White
     val dividerColor = if (isDark) DividerDark else DividerLight
-    val initials    = jobInitials(upload.jobType)
-    val avatarBrush = Brush.linearGradient(avatarBrushFor(upload.jobType))
+    val metaColor    = if (isDark) TextSub else Color(0xFF78909C)
+    val accentColors = avatarColorsFor(upload.jobType)
+    val accentBrush  = Brush.linearGradient(accentColors)
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(5.dp, RoundedCornerShape(10.dp))
-            .clip(RoundedCornerShape(10.dp))
+            .shadow(3.dp, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(cardBg)
             .clickable { onClick() }
     ) {
-        // Left accent bar — matches avatar gradient
+        // Top accent line
         Box(
             modifier = Modifier
-                .width(4.dp)
-                .fillMaxHeight()
-                .align(Alignment.CenterStart)
-                .background(Brush.verticalGradient(avatarBrushFor(upload.jobType)))
+                .fillMaxWidth()
+                .height(3.dp)
+                .align(Alignment.TopCenter)
+                .background(accentBrush)
         )
 
-        Column(modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 10.dp)) {
+        Column(modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 16.dp, bottom = 14.dp)) {
 
-            // ── Header: avatar + title + date ──────────────────────────
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // ── Header row: avatar + title + company ──────────────────
+            Row(verticalAlignment = Alignment.Top) {
 
-                // Square letter avatar
+                // Circle avatar with single letter
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(avatarBrush),
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(accentBrush),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = initials,
+                        text = jobFirstLetter(upload.jobType),
                         color = White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 0.5.sp
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
                     )
                 }
 
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(12.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
-                    // Job title
                     Text(
                         text = upload.jobType ?: "Job Opening",
-                        fontSize = 12.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    // Date + Views pills side by side
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(40.dp))
-                                .background(Brush.horizontalGradient(listOf(Color(0xFF1B3A6B), Color(0xFF1A73E8))))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.CalendarToday, null, tint = White, modifier = Modifier.size(8.dp))
-                                Spacer(Modifier.width(3.dp))
-                                Text(upload.currentDate ?: "", fontSize = 8.sp, color = White, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(40.dp))
-                                .background(Brush.horizontalGradient(listOf(Color(0xFFFF6B2B), Color(0xFFFF9A5C))))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.RemoveRedEye, null, tint = White, modifier = Modifier.size(8.dp))
-                                Spacer(Modifier.width(3.dp))
-                                Text("${upload.count} views", fontSize = 8.sp, color = White, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
+                    Spacer(Modifier.height(3.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Work, null, tint = metaColor, modifier = Modifier.size(11.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("RSR Consultancy", fontSize = 12.sp, color = metaColor)
                     }
+                    Spacer(Modifier.height(2.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.LocationOn, null, tint = metaColor, modifier = Modifier.size(11.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Visakhapatnam, AP", fontSize = 11.sp, color = metaColor)
+                    }
+                }
+
+                // "Full Time" tag
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(accentColors.first().copy(alpha = if (isDark) 0.25f else 0.1f))
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "Full Time",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accentColors.first()
+                    )
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Box(modifier = Modifier.fillMaxWidth().height(0.8.dp).background(dividerColor))
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
 
-            // ── Description + view more ───────────────────────────────
+            // ── Description preview ───────────────────────────────────
             Text(
-                text = buildAnnotatedString {
-                    val desc = upload.description ?: ""
-                    append(desc)
-                    append("  ")
-                    withStyle(SpanStyle(
-                        color = if (isDark) ElectricBlue else RichNavy,
-                        fontWeight = FontWeight.SemiBold
-                    )) { append("view more") }
-                },
-                fontSize = 12.sp,
-                color = textPrimary.copy(alpha = 0.85f),
+                text = upload.description ?: "",
+                fontSize = 13.sp,
+                color = textPrimary.copy(alpha = 0.75f),
                 maxLines = 2,
-                lineHeight = 18.sp,
+                lineHeight = 19.sp,
                 overflow = TextOverflow.Ellipsis
             )
+
+            Spacer(Modifier.height(10.dp))
+
+            // ── Footer: date + views + View Details ───────────────────
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.CalendarToday, null, tint = metaColor, modifier = Modifier.size(12.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(upload.currentDate ?: "", fontSize = 11.sp, color = metaColor)
+
+                Spacer(Modifier.width(14.dp))
+
+                Icon(Icons.Default.RemoveRedEye, null, tint = metaColor, modifier = Modifier.size(12.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("${upload.count} views", fontSize = 11.sp, color = metaColor)
+
+                Spacer(Modifier.weight(1f))
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(accentBrush)
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Text("View Details", fontSize = 11.sp, color = White, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.width(3.dp))
+                    Icon(Icons.Default.ArrowForward, null, tint = White, modifier = Modifier.size(11.dp))
+                }
+            }
         }
     }
 }

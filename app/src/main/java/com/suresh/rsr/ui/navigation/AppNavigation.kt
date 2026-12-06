@@ -16,6 +16,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.suresh.rsr.ui.admin.enquiries.ServiceEnquiriesScreen
 import com.suresh.rsr.ui.admin.leads.UserLeadsScreen
 import com.suresh.rsr.ui.admin.login.LoginScreen
 import com.suresh.rsr.ui.admin.main.AdminMainScreen
@@ -81,6 +82,9 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
             }
             composable(NavRoutes.Profile.route) {
                 ProfileScreen(navController = navController)
+            }
+            composable(NavRoutes.ServiceEnquiries.route) {
+                ServiceEnquiriesScreen(navController = navController)
             }
         }
 
