@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -44,6 +43,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.suresh.rsr.data.model.ServiceEnquiry
 import com.suresh.rsr.ui.components.GradientTopBar
+import com.suresh.rsr.ui.components.ShimmerJobList
 import com.suresh.rsr.ui.theme.AppGradients
 import com.suresh.rsr.ui.theme.CardDark1
 import com.suresh.rsr.ui.theme.DividerDark
@@ -60,6 +60,7 @@ import java.util.Locale
 @Composable
 fun ServiceEnquiriesScreen(
     navController: NavController,
+    isShellTab: Boolean = false,
     viewModel: ServiceEnquiriesViewModel = viewModel()
 ) {
     val isDark = isSystemInDarkTheme()
@@ -75,7 +76,7 @@ fun ServiceEnquiriesScreen(
             title = "Service Enquiries",
             isDark = isDark,
             showLogo = true,
-            onBackClick = { navController.popBackStack() },
+            onBackClick = if (isShellTab) null else ({ navController.popBackStack() }),
             actions = {
                 IconButton(onClick = { viewModel.load() }) {
                     Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = White)
@@ -86,10 +87,7 @@ fun ServiceEnquiriesScreen(
         Box(modifier = Modifier.weight(1f)) {
             when {
                 isLoading -> {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center),
-                        color = Color(0xFF1A73E8)
-                    )
+                    ShimmerJobList(isDark = isDark)
                 }
                 enquiries.isEmpty() -> {
                     Text(

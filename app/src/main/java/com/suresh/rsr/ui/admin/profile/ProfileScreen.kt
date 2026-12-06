@@ -1,10 +1,13 @@
 package com.suresh.rsr.ui.admin.profile
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,13 +15,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -38,26 +49,36 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import com.google.firebase.auth.FirebaseAuth
+import com.suresh.rsr.R
 import com.suresh.rsr.ui.components.GradientButton
 import com.suresh.rsr.ui.components.GradientTopBar
 import com.suresh.rsr.ui.navigation.NavRoutes
 import com.suresh.rsr.ui.theme.AppGradients
 import com.suresh.rsr.ui.theme.Blue500
-import com.suresh.rsr.ui.theme.DarkText
+import com.suresh.rsr.ui.theme.CardDark1
+import com.suresh.rsr.ui.theme.DividerDark
+import com.suresh.rsr.ui.theme.DividerLight
 import com.suresh.rsr.ui.theme.Navy900
 import com.suresh.rsr.ui.theme.Slate700
+import com.suresh.rsr.ui.theme.TextOnDark
+import com.suresh.rsr.ui.theme.TextOnLight
+import com.suresh.rsr.ui.theme.TextSub
 import com.suresh.rsr.ui.theme.White
-
-enum class ProfileSection { NONE, CHANGE_EMAIL, CHANGE_PASSWORD, RESET_EMAIL }
 
 @Composable
 fun ProfileScreen(
     navController: NavController,
+    isShellTab: Boolean = false,
     viewModel: ProfileViewModel = viewModel()
 ) {
     val isDark = isSystemInDarkTheme()
@@ -66,11 +87,10 @@ fun ProfileScreen(
     val isSignedOut by viewModel.isSignedOut.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
-    var activeSection by rememberSaveable { mutableStateOf(ProfileSection.NONE) }
 
-    var emailInput by rememberSaveable { mutableStateOf("") }
+    // 0 = none, 1 = change email, 2 = change password
+    var activeSection by rememberSaveable { mutableStateOf(0) }
     var passwordInput by rememberSaveable { mutableStateOf("") }
-    var resetEmailInput by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(isSignedOut) {
         if (isSignedOut) {
@@ -87,114 +107,224 @@ fun ProfileScreen(
         }
     }
 
+    val textPrimary = if (isDark) TextOnDark else TextOnLight
+    val cardBg = if (isDark) CardDark1 else White
+    val dividerColor = if (isDark) DividerDark else DividerLight
+    val blueAccent = Color(0xFF1A73E8)
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(AppGradients.backgroundBrush(isDark))
     ) {
         GradientTopBar(
-            title = "Profile",
+            title = "Settings",
             isDark = isDark,
-            onBackClick = { navController.popBackStack() }
+            onBackClick = if (isShellTab) null else ({ navController.popBackStack() })
         )
 
         Box(modifier = Modifier.weight(1f)) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(horizontal = 16.dp)
                     .imePadding()
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(2.dp))
 
-                // Change Email Section
+                // ── Section 1: Profile header card ────────────────────────
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .shadow(4.dp, RoundedCornerShape(16.dp))
-                        .clip(RoundedCornerShape(16.dp))
+                        .shadow(5.dp, RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(20.dp))
                         .background(AppGradients.cardBrush(isDark))
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        GradientButton(
-                            text = "Change Email",
-                            brush = AppGradients.appBarBrush(isDark),
-                            onClick = {
-                                activeSection = if (activeSection == ProfileSection.CHANGE_EMAIL)
-                                    ProfileSection.NONE else ProfileSection.CHANGE_EMAIL
-                            }
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // RSR logo
+                        Image(
+                            painter = painterResource(id = R.drawable.logo),
+                            contentDescription = "RSR Logo",
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(RoundedCornerShape(12.dp))
                         )
-
-                        if (activeSection == ProfileSection.CHANGE_EMAIL) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            OutlinedTextField(
-                                value = emailInput,
-                                onValueChange = { emailInput = it },
-                                label = { Text("New Email") },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.Default.Email,
-                                        contentDescription = null,
-                                        tint = if (isDark) Blue500 else Navy900
-                                    )
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                                singleLine = true,
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = if (isDark) Slate700 else White,
-                                    unfocusedContainerColor = if (isDark) Slate700 else White,
-                                    focusedBorderColor = if (isDark) Blue500 else Navy900,
-                                    unfocusedBorderColor = if (isDark) Blue500.copy(alpha = 0.5f) else Navy900.copy(alpha = 0.4f),
-                                    focusedLabelColor = if (isDark) Blue500 else Navy900,
-                                    unfocusedLabelColor = if (isDark) Blue500.copy(alpha = 0.7f) else Navy900.copy(alpha = 0.6f)
-                                )
+                        Spacer(Modifier.width(14.dp))
+                        Column {
+                            Text(
+                                text = "RSR Consultancy",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = textPrimary
                             )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            if (isLoading) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = FirebaseAuth.getInstance().currentUser?.email
+                                    ?: "admin@rsr.com",
+                                fontSize = 13.sp,
+                                color = TextSub
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CircularProgressIndicator(
-                                        color = if (isDark) Blue500 else Navy900,
-                                        modifier = Modifier.size(24.dp),
-                                        strokeWidth = 2.dp
-                                    )
-                                }
-                            } else {
-                                GradientButton(
-                                    text = "Update Email",
-                                    brush = AppGradients.ctaButtonBrush(isDark),
-                                    onClick = { viewModel.updateEmail(emailInput) }
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF34A853))
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = "Active Admin",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF34A853)
                                 )
                             }
                         }
                     }
                 }
 
-                // Change Password Section
+                // ── Section 2: Company Info card ──────────────────────────
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .shadow(4.dp, RoundedCornerShape(16.dp))
+                        .shadow(3.dp, RoundedCornerShape(16.dp))
                         .clip(RoundedCornerShape(16.dp))
-                        .background(AppGradients.cardBrush(isDark))
+                        .background(cardBg)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        GradientButton(
-                            text = "Change Password",
-                            brush = AppGradients.appBarBrush(isDark),
-                            onClick = {
-                                activeSection = if (activeSection == ProfileSection.CHANGE_PASSWORD)
-                                    ProfileSection.NONE else ProfileSection.CHANGE_PASSWORD
-                            }
+                        Text(
+                            text = "Company Information",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextSub
                         )
+                        Spacer(Modifier.height(10.dp))
 
-                        if (activeSection == ProfileSection.CHANGE_PASSWORD) {
-                            Spacer(modifier = Modifier.height(12.dp))
+                        // Phone row
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.Phone,
+                                contentDescription = null,
+                                tint = blueAccent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text("Mobile", fontSize = 11.sp, color = TextSub)
+                                Text("077029 59468", fontSize = 13.sp, color = textPrimary)
+                            }
+                        }
+
+                        Box(modifier = Modifier.fillMaxWidth().height(0.8.dp).background(dividerColor))
+
+                        // Website row
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.Language,
+                                contentDescription = null,
+                                tint = blueAccent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text("Website", fontSize = 11.sp, color = TextSub)
+                                Text("securityservicesvizag.com", fontSize = 13.sp, color = textPrimary)
+                            }
+                        }
+
+                        Box(modifier = Modifier.fillMaxWidth().height(0.8.dp).background(dividerColor))
+
+                        // Location row
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.LocationOn,
+                                contentDescription = null,
+                                tint = blueAccent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text("Location", fontSize = 11.sp, color = TextSub)
+                                Text(
+                                    "Jagadamba Junction, Visakhapatnam, AP",
+                                    fontSize = 13.sp,
+                                    color = textPrimary
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // ── Section 3: Account Settings card ─────────────────────
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(3.dp, RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(cardBg)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Account Settings",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextSub
+                        )
+                        Spacer(Modifier.height(10.dp))
+
+                        // Change Password row
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    activeSection = if (activeSection == 1) 0 else 1
+                                }
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.Lock,
+                                contentDescription = null,
+                                tint = blueAccent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                "Change Password",
+                                fontSize = 14.sp,
+                                color = textPrimary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(
+                                imageVector = if (activeSection == 1) Icons.Default.KeyboardArrowUp
+                                              else Icons.Default.KeyboardArrowDown,
+                                contentDescription = null,
+                                tint = TextSub,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        if (activeSection == 1) {
                             OutlinedTextField(
                                 value = passwordInput,
                                 onValueChange = { passwordInput = it },
@@ -219,7 +349,7 @@ fun ProfileScreen(
                                     unfocusedLabelColor = if (isDark) Blue500.copy(alpha = 0.7f) else Navy900.copy(alpha = 0.6f)
                                 )
                             )
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(Modifier.height(8.dp))
                             if (isLoading) {
                                 Box(
                                     modifier = Modifier.fillMaxWidth(),
@@ -238,84 +368,42 @@ fun ProfileScreen(
                                     onClick = { viewModel.updatePassword(passwordInput) }
                                 )
                             }
+                            Spacer(Modifier.height(4.dp))
                         }
                     }
                 }
 
-                // Send Password Reset Email Section
+                // ── Section 4: Sign Out button ────────────────────────────
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .shadow(4.dp, RoundedCornerShape(16.dp))
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(AppGradients.cardBrush(isDark))
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        GradientButton(
-                            text = "Send Password Reset Email",
-                            brush = AppGradients.appBarBrush(isDark),
-                            onClick = {
-                                activeSection = if (activeSection == ProfileSection.RESET_EMAIL)
-                                    ProfileSection.NONE else ProfileSection.RESET_EMAIL
-                            }
-                        )
-
-                        if (activeSection == ProfileSection.RESET_EMAIL) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            OutlinedTextField(
-                                value = resetEmailInput,
-                                onValueChange = { resetEmailInput = it },
-                                label = { Text("Email Address") },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.Default.Email,
-                                        contentDescription = null,
-                                        tint = if (isDark) Blue500 else Navy900
-                                    )
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                                singleLine = true,
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = if (isDark) Slate700 else White,
-                                    unfocusedContainerColor = if (isDark) Slate700 else White,
-                                    focusedBorderColor = if (isDark) Blue500 else Navy900,
-                                    unfocusedBorderColor = if (isDark) Blue500.copy(alpha = 0.5f) else Navy900.copy(alpha = 0.4f),
-                                    focusedLabelColor = if (isDark) Blue500 else Navy900,
-                                    unfocusedLabelColor = if (isDark) Blue500.copy(alpha = 0.7f) else Navy900.copy(alpha = 0.6f)
-                                )
+                        .height(50.dp)
+                        .shadow(3.dp, RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                listOf(Color(0xFFE53935), Color(0xFFB71C1C))
                             )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            if (isLoading) {
-                                Box(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CircularProgressIndicator(
-                                        color = if (isDark) Blue500 else Navy900,
-                                        modifier = Modifier.size(24.dp),
-                                        strokeWidth = 2.dp
-                                    )
-                                }
-                            } else {
-                                GradientButton(
-                                    text = "Send Reset Email",
-                                    brush = AppGradients.ctaButtonBrush(isDark),
-                                    onClick = { viewModel.sendPasswordReset(resetEmailInput) }
-                                )
-                            }
-                        }
+                        )
+                        .clickable { viewModel.signOut() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "SIGN OUT",
+                            color = White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Icon(
+                            Icons.Default.Logout,
+                            contentDescription = null,
+                            tint = White,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Sign Out Button — danger gradient
-                GradientButton(
-                    text = "SIGN OUT",
-                    brush = AppGradients.dangerBrush(isDark),
-                    onClick = { viewModel.signOut() }
-                )
 
                 Spacer(modifier = Modifier.height(16.dp))
             }

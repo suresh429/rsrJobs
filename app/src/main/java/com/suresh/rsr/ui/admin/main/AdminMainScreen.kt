@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,11 +25,13 @@ import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.RemoveRedEye
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.CircularProgressIndicator // used by seed button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -86,6 +87,7 @@ import com.suresh.rsr.ui.theme.White
 @Composable
 fun AdminMainScreen(
     navController: NavController,
+    isShellTab: Boolean = false,
     viewModel: AdminViewModel = viewModel()
 ) {
     val isDark = isSystemInDarkTheme()
@@ -154,35 +156,22 @@ fun AdminMainScreen(
                     }
                 }
                 // ─────────────────────────────────────────────────────────────
-                IconButton(onClick = {
-                    navController.navigate(NavRoutes.ServiceEnquiries.route)
-                }) {
-                    Icon(
-                        imageVector = Icons.Default.Shield,
-                        contentDescription = "Service Enquiries",
-                        tint = White
-                    )
-                }
-                IconButton(onClick = {
-                    navController.navigate(NavRoutes.UserLeads.route)
-                }) {
-                    Icon(
-                        imageVector = Icons.Default.People,
-                        contentDescription = "Leads",
-                        tint = White
-                    )
-                }
-                IconButton(onClick = {
-                    FirebaseAuth.getInstance().signOut()
-                    navController.navigate(NavRoutes.Login.route) {
-                        popUpTo(NavRoutes.AdminMain.route) { inclusive = true }
+                if (!isShellTab) {
+                    IconButton(onClick = {
+                        navController.navigate(NavRoutes.ServiceEnquiries.route)
+                    }) {
+                        Icon(Icons.Default.Shield, contentDescription = "Service Enquiries", tint = White)
                     }
-                }) {
-                    Icon(
-                        imageVector = Icons.Default.Logout,
-                        contentDescription = "Logout",
-                        tint = White
-                    )
+                }
+                if (!isShellTab) {
+                    IconButton(onClick = {
+                        FirebaseAuth.getInstance().signOut()
+                        navController.navigate(NavRoutes.Login.route) {
+                            popUpTo(NavRoutes.AdminMain.route) { inclusive = true }
+                        }
+                    }) {
+                        Icon(Icons.Default.Logout, contentDescription = "Logout", tint = White)
+                    }
                 }
             }
         )
@@ -209,15 +198,13 @@ fun AdminMainScreen(
                 }
                 else -> {
                     LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .navigationBarsPadding(),
+                        modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding = PaddingValues(
                             start = 8.dp,
                             end = 8.dp,
                             top = 8.dp,
-                            bottom = 88.dp
+                            bottom = 80.dp
                         )
                     ) {
                         items(
@@ -381,25 +368,23 @@ private fun KebabSheetContent(isDark: Boolean, onEdit: () -> Unit, onDelete: () 
 }
 
 private val adminAvatarGradients = listOf(
-    listOf(Color(0xFF1B3A6B), Color(0xFF1A73E8)),
-    listOf(Color(0xFFFF6B2B), Color(0xFFFF9A5C)),
-    listOf(Color(0xFF1B6B3A), Color(0xFF34A853)),
-    listOf(Color(0xFF6B1B6B), Color(0xFFAB47BC)),
-    listOf(Color(0xFF6B1B1B), Color(0xFFE53935)),
-    listOf(Color(0xFF1B5A6B), Color(0xFF00ACC1)),
-    listOf(Color(0xFF4A3A1B), Color(0xFFFFA726)),
+    listOf(Color(0xFF1A73E8), Color(0xFF0D47A1)),
+    listOf(Color(0xFFFF6B2B), Color(0xFFE65100)),
+    listOf(Color(0xFF34A853), Color(0xFF1B6B3A)),
+    listOf(Color(0xFFAB47BC), Color(0xFF6A1B9A)),
+    listOf(Color(0xFFE53935), Color(0xFFB71C1C)),
+    listOf(Color(0xFF00ACC1), Color(0xFF006064)),
+    listOf(Color(0xFFFFA726), Color(0xFFE65100)),
 )
 
-private fun adminAvatarBrushFor(title: String?) =
-    adminAvatarGradients[(title?.hashCode()?.let { Math.abs(it) } ?: 0) % adminAvatarGradients.size]
+private fun adminAvatarColorsFor(title: String?): List<Color> {
+    val index = (title?.hashCode()?.let { Math.abs(it) } ?: 0) % adminAvatarGradients.size
+    return adminAvatarGradients[index]
+}
 
-private fun adminJobInitials(title: String?): String {
-    if (title.isNullOrBlank()) return "JB"
-    val words = title.trim().split("\\s+".toRegex())
-    return if (words.size >= 2)
-        "${words[0].first().uppercaseChar()}${words[1].first().uppercaseChar()}"
-    else
-        title.take(2).uppercase()
+private fun adminJobFirstLetter(title: String?): String {
+    if (title.isNullOrBlank()) return "J"
+    return title.trim().first().uppercaseChar().toString()
 }
 
 @Composable
@@ -407,120 +392,133 @@ fun AdminJobCard(upload: Upload, isDark: Boolean, onKebab: () -> Unit) {
     val textPrimary  = if (isDark) TextOnDark else TextOnLight
     val cardBg       = if (isDark) CardDark1 else White
     val dividerColor = if (isDark) DividerDark else DividerLight
-    val initials     = adminJobInitials(upload.jobType)
-    val avatarColors = adminAvatarBrushFor(upload.jobType)
-    val avatarBrush  = Brush.linearGradient(avatarColors)
+    val metaColor    = if (isDark) TextSub else Color(0xFF78909C)
+    val accentColors = adminAvatarColorsFor(upload.jobType)
+    val accentBrush  = Brush.linearGradient(accentColors)
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(5.dp, RoundedCornerShape(16.dp))
-            .clip(RoundedCornerShape(16.dp))
+            .shadow(3.dp, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(cardBg)
     ) {
-        // Left accent bar — matches avatar gradient
+        // Top accent line
         Box(
             modifier = Modifier
-                .width(4.dp)
-                .fillMaxHeight()
-                .align(Alignment.CenterStart)
-                .background(Brush.verticalGradient(avatarColors))
+                .fillMaxWidth()
+                .height(3.dp)
+                .align(Alignment.TopCenter)
+                .background(accentBrush)
         )
 
-        Column(modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 14.dp, bottom = 10.dp)) {
+        Column(modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 16.dp, bottom = 14.dp)) {
 
-            // ── Header: avatar + title + kebab ───────────────────────
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // ── Header row: avatar + title + company + tag ────────────
+            Row(verticalAlignment = Alignment.Top) {
 
-                // Square letter avatar
+                // Circle avatar with single letter
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(avatarBrush),
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(accentBrush),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = initials,
+                        text = adminJobFirstLetter(upload.jobType),
                         color = White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 0.5.sp
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
                     )
                 }
 
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(12.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
-                    // Job title
                     Text(
                         text = upload.jobType ?: "Job Opening",
-                        fontSize = 12.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    // Date + Views pills side by side
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(40.dp))
-                                .background(Brush.horizontalGradient(listOf(Color(0xFF1B3A6B), Color(0xFF1A73E8))))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.CalendarToday, null, tint = White, modifier = Modifier.size(8.dp))
-                                Spacer(Modifier.width(3.dp))
-                                Text(upload.currentDate ?: "", fontSize = 8.sp, color = White, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(40.dp))
-                                .background(Brush.horizontalGradient(listOf(Color(0xFFFF6B2B), Color(0xFFFF9A5C))))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.RemoveRedEye, null, tint = White, modifier = Modifier.size(8.dp))
-                                Spacer(Modifier.width(3.dp))
-                                Text("${upload.count} views", fontSize = 8.sp, color = White, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
+                    Spacer(Modifier.height(3.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Work, null, tint = metaColor, modifier = Modifier.size(11.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("RSR Consultancy", fontSize = 12.sp, color = metaColor)
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.LocationOn, null, tint = metaColor, modifier = Modifier.size(11.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Visakhapatnam, AP", fontSize = 11.sp, color = metaColor)
                     }
                 }
 
-                // Kebab icon
-                IconButton(onClick = onKebab) {
-                    Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = "Options",
-                        tint = TextSub,
-                        modifier = Modifier.size(20.dp)
+                // "Full Time" tag
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(accentColors.first().copy(alpha = if (isDark) 0.25f else 0.1f))
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "Full Time",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accentColors.first()
                     )
                 }
             }
 
+            Spacer(Modifier.height(12.dp))
+            Box(modifier = Modifier.fillMaxWidth().height(0.8.dp).background(dividerColor))
             Spacer(Modifier.height(10.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(end = 12.dp)
-                    .height(0.8.dp)
-                    .background(dividerColor)
-            )
-            Spacer(Modifier.height(8.dp))
 
-            // ── Description ───────────────────────────────────────────
+            // ── Description preview ───────────────────────────────────
             Text(
                 text = upload.description ?: "",
-                fontSize = 12.sp,
-                color = textPrimary.copy(alpha = 0.85f),
+                fontSize = 13.sp,
+                color = textPrimary.copy(alpha = 0.75f),
                 maxLines = 2,
-                lineHeight = 18.sp,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(end = 12.dp)
+                lineHeight = 19.sp,
+                overflow = TextOverflow.Ellipsis
             )
+
+            Spacer(Modifier.height(10.dp))
+
+            // ── Footer: date + views + kebab ──────────────────────────
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.CalendarToday, null, tint = metaColor, modifier = Modifier.size(12.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(upload.currentDate ?: "", fontSize = 11.sp, color = metaColor)
+
+                Spacer(Modifier.width(14.dp))
+
+                Icon(Icons.Default.RemoveRedEye, null, tint = metaColor, modifier = Modifier.size(12.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("${upload.count} views", fontSize = 11.sp, color = metaColor)
+
+                Spacer(Modifier.weight(1f))
+
+                IconButton(
+                    onClick = onKebab,
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = "Options",
+                        tint = metaColor,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
         }
     }
 }

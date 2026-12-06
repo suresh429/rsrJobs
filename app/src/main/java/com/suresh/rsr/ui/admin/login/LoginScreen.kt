@@ -75,7 +75,7 @@ fun LoginScreen(
 
     LaunchedEffect(isLoggedIn) {
         if (isLoggedIn) {
-            navController.navigate(NavRoutes.AdminMain.route) {
+            navController.navigate(NavRoutes.AdminShell.route) {
                 popUpTo(NavRoutes.Login.route) { inclusive = true }
             }
         }
