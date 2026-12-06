@@ -37,7 +37,7 @@ fun SplashScreen(navController: NavController) {
 
     LaunchedEffect(Unit) {
         delay(3000L)
-        navController.navigate(NavRoutes.Home.route) {
+        navController.navigate(NavRoutes.UserMain.route) {
             popUpTo(NavRoutes.Splash.route) { inclusive = true }
         }
     }

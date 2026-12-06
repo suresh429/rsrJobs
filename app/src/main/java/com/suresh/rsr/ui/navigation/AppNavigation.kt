@@ -22,6 +22,7 @@ import com.suresh.rsr.ui.admin.main.AdminMainScreen
 import com.suresh.rsr.ui.admin.profile.ProfileScreen
 import com.suresh.rsr.ui.components.InternetBanner
 import com.suresh.rsr.ui.home.HomeScreen
+import com.suresh.rsr.ui.main.UserMainScreen
 import com.suresh.rsr.ui.splash.SplashScreen
 
 @Composable
@@ -62,6 +63,9 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
         ) {
             composable(NavRoutes.Splash.route) {
                 SplashScreen(navController = navController)
+            }
+            composable(NavRoutes.UserMain.route) {
+                UserMainScreen(navController = navController)
             }
             composable(NavRoutes.Home.route) {
                 HomeScreen(navController = navController)
