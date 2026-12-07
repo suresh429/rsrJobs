@@ -135,6 +135,11 @@ fun AdminMainScreen(
         if (refreshTrigger > 0) jobs.refresh()
     }
 
+    // Refresh immediately when any job is added or edited
+    LaunchedEffect(Unit) {
+        com.suresh.rsr.data.JobsRefreshBus.events.collect { jobs.refresh() }
+    }
+
     // Refresh after delete.
     LaunchedEffect(Unit) {
         vm.jobDeleted.collect { jobs.refresh() }

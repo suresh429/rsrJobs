@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import okhttp3.internal.notify
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -60,7 +61,7 @@ class UploadViewModel : ViewModel() {
                 _uploadProgress.value = 100
 
                 _uploadSuccess.value = true
-                JobsRefreshBus.trigger()
+                JobsRefreshBus.notify()
 
             } catch (e: Exception) {
                 _uploadError.value = e.message ?: "Upload failed"
@@ -83,7 +84,7 @@ class UploadViewModel : ViewModel() {
                 )
                 jobsCollection.document(id).set(updated).await()
                 _uploadSuccess.value = true
-                JobsRefreshBus.trigger()
+                JobsRefreshBus.notify()
             } catch (e: Exception) {
                 _uploadError.value = e.message ?: "Update failed"
             } finally {

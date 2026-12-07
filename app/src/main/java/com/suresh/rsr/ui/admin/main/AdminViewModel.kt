@@ -10,7 +10,6 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.WriteBatch
 import com.suresh.rsr.Constants
-import com.suresh.rsr.data.JobsRefreshBus
 import com.suresh.rsr.data.model.Upload
 import com.suresh.rsr.data.paging.JobsPagingSource
 import kotlinx.coroutines.flow.Flow
@@ -27,8 +26,6 @@ class AdminViewModel : ViewModel() {
 
     private val firestore = FirebaseFirestore.getInstance()
 
-    private var currentPagingSource: JobsPagingSource? = null
-
     val jobs: Flow<PagingData<Upload>> = Pager(
         config = PagingConfig(
             pageSize = 20,
@@ -40,15 +37,9 @@ class AdminViewModel : ViewModel() {
             JobsPagingSource(
                 firestore.collection(Constants.FIRESTORE_JOBS_COLLECTION)
                     .orderBy("createdAt", Query.Direction.DESCENDING)
-            ).also { currentPagingSource = it }
+            )
         }
     ).flow.cachedIn(viewModelScope)
-
-    init {
-        viewModelScope.launch {
-            JobsRefreshBus.events.collect { currentPagingSource?.invalidate() }
-        }
-    }
 
     private val _isConnected = MutableStateFlow(true)
     val isConnected: StateFlow<Boolean> = _isConnected.asStateFlow()

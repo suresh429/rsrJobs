@@ -134,6 +134,11 @@ fun HomeScreen(
         }
     }
 
+    // Refresh immediately when admin adds or edits a job
+    LaunchedEffect(Unit) {
+        com.suresh.rsr.data.JobsRefreshBus.events.collect { jobs.refresh() }
+    }
+
     BackHandler {
         if (doubleBackToExitPressedOnce) {
             android.os.Process.killProcess(android.os.Process.myPid())

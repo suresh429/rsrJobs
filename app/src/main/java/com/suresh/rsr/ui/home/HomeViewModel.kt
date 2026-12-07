@@ -10,7 +10,6 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.suresh.rsr.Constants
-import com.suresh.rsr.data.JobsRefreshBus
 import com.suresh.rsr.data.model.Upload
 import com.suresh.rsr.data.paging.JobsPagingSource
 import kotlinx.coroutines.flow.Flow
@@ -24,8 +23,6 @@ class HomeViewModel : ViewModel() {
 
     private val firestore = FirebaseFirestore.getInstance()
 
-    private var currentPagingSource: JobsPagingSource? = null
-
     // Jobs ordered newest-first; Paging 3 handles page loading automatically.
     val jobs: Flow<PagingData<Upload>> = Pager(
         config = PagingConfig(
@@ -38,15 +35,9 @@ class HomeViewModel : ViewModel() {
             JobsPagingSource(
                 firestore.collection(Constants.FIRESTORE_JOBS_COLLECTION)
                     .orderBy("createdAt", Query.Direction.DESCENDING)
-            ).also { currentPagingSource = it }
+            )
         }
     ).flow.cachedIn(viewModelScope)
-
-    init {
-        viewModelScope.launch {
-            JobsRefreshBus.events.collect { currentPagingSource?.invalidate() }
-        }
-    }
 
     private val _isConnected = MutableStateFlow(true)
     val isConnected: StateFlow<Boolean> = _isConnected.asStateFlow()
