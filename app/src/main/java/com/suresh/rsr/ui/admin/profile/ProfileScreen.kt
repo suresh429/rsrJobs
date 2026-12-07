@@ -1,5 +1,6 @@
 package com.suresh.rsr.ui.admin.profile
 
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -9,10 +10,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,9 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
@@ -34,13 +36,15 @@ import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -53,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -73,30 +78,28 @@ import com.suresh.rsr.ui.theme.AppGradients
 import com.suresh.rsr.ui.theme.CardDark1
 import com.suresh.rsr.ui.theme.DividerDark
 import com.suresh.rsr.ui.theme.DividerLight
-import com.suresh.rsr.ui.theme.Slate700
 import com.suresh.rsr.ui.theme.TextOnDark
 import com.suresh.rsr.ui.theme.TextOnLight
 import com.suresh.rsr.ui.theme.TextSub
 import com.suresh.rsr.ui.theme.White
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
     navController: NavController,
     isShellTab: Boolean = false,
     viewModel: ProfileViewModel = viewModel()
 ) {
-    val isDark = isSystemInDarkTheme()
-    val isLoading by viewModel.isLoading.collectAsState()
-    val message by viewModel.message.collectAsState()
+    val isDark      = isSystemInDarkTheme()
+    val isLoading   by viewModel.isLoading.collectAsState()
+    val message     by viewModel.message.collectAsState()
     val isSignedOut by viewModel.isSignedOut.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
-    val scrollState = rememberScrollState()
+    val scrollState       = rememberScrollState()
 
-    // 0 = none, 1 = change password
-    var activeSection   by rememberSaveable { mutableStateOf(0) }
-    var passwordInput   by rememberSaveable { mutableStateOf("") }
-    var passwordVisible by rememberSaveable { mutableStateOf(false) }
+    var showChangePasswordSheet by remember { mutableStateOf(false) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     LaunchedEffect(isSignedOut) {
         if (isSignedOut) {
@@ -108,15 +111,27 @@ fun ProfileScreen(
 
     LaunchedEffect(message) {
         message?.let {
-            snackbarHostState.showSnackbar(it)
-            viewModel.clearMessage()
+            if (it.contains("updated", ignoreCase = true)) {
+                // 1. Close the sheet
+                showChangePasswordSheet = false
+                // 2. Wait for sheet close animation (300ms) + brief pause
+                delay(500)
+                // 3. Show success message
+                snackbarHostState.showSnackbar(it)
+                viewModel.clearMessage()
+                // 4. Sign out → triggers navigation to Login
+                viewModel.signOut()
+            } else {
+                snackbarHostState.showSnackbar(it)
+                viewModel.clearMessage()
+            }
         }
     }
 
-    val textPrimary = if (isDark) TextOnDark else TextOnLight
-    val cardBg = if (isDark) CardDark1 else White
+    val textPrimary  = if (isDark) TextOnDark else TextOnLight
+    val cardBg       = if (isDark) CardDark1  else White
     val dividerColor = if (isDark) DividerDark else DividerLight
-    val blueAccent = Color(0xFF1A73E8)
+    val blueAccent   = Color(0xFF1A73E8)
 
     Column(
         modifier = Modifier
@@ -138,14 +153,16 @@ fun ProfileScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp)
-                    .let { if (!isShellTab) it.navigationBarsPadding() else it }
-                    .imePadding()
+                    .let {
+                        if (isShellTab) it.consumeWindowInsets(WindowInsets.navigationBars)
+                        else it.navigationBarsPadding()
+                    }
                     .verticalScroll(scrollState),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Spacer(modifier = Modifier.height(2.dp))
 
-                // ── Section 1: Profile header card ────────────────────────
+                // ── Section 1: Profile header card ───────────────────────
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -157,7 +174,6 @@ fun ProfileScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // RSR logo
                         Image(
                             painter = painterResource(id = R.drawable.logo),
                             contentDescription = "RSR Logo",
@@ -199,7 +215,7 @@ fun ProfileScreen(
                     }
                 }
 
-                // ── Section 2: Company Info card ──────────────────────────
+                // ── Section 2: Company Info card ─────────────────────────
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -216,19 +232,11 @@ fun ProfileScreen(
                         )
                         Spacer(Modifier.height(10.dp))
 
-                        // Phone row
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 10.dp),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                Icons.Default.Phone,
-                                contentDescription = null,
-                                tint = blueAccent,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            Icon(Icons.Default.Phone, null, tint = blueAccent, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(12.dp))
                             Column {
                                 Text("Mobile", fontSize = 11.sp, color = TextSub)
@@ -238,19 +246,11 @@ fun ProfileScreen(
 
                         Box(modifier = Modifier.fillMaxWidth().height(0.8.dp).background(dividerColor))
 
-                        // Website row
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 10.dp),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                Icons.Default.Language,
-                                contentDescription = null,
-                                tint = blueAccent,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            Icon(Icons.Default.Language, null, tint = blueAccent, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(12.dp))
                             Column {
                                 Text("Website", fontSize = 11.sp, color = TextSub)
@@ -260,19 +260,11 @@ fun ProfileScreen(
 
                         Box(modifier = Modifier.fillMaxWidth().height(0.8.dp).background(dividerColor))
 
-                        // Location row
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 10.dp),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                Icons.Default.LocationOn,
-                                contentDescription = null,
-                                tint = blueAccent,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            Icon(Icons.Default.LocationOn, null, tint = blueAccent, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(12.dp))
                             Column {
                                 Text("Location", fontSize = 11.sp, color = TextSub)
@@ -294,101 +286,59 @@ fun ProfileScreen(
                         .clip(RoundedCornerShape(16.dp))
                         .background(cardBg)
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                         Text(
                             text = "Account Settings",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = TextSub
+                            color = TextSub,
+                            modifier = Modifier.padding(vertical = 8.dp)
                         )
-                        Spacer(Modifier.height(10.dp))
 
-                        // Change Password row
+                        Box(modifier = Modifier.fillMaxWidth().height(0.8.dp).background(dividerColor))
+
+                        // Change Password row — opens BottomSheet
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    activeSection = if (activeSection == 1) 0 else 1
-                                }
-                                .padding(vertical = 12.dp),
+                                .clickable { showChangePasswordSheet = true }
+                                .padding(vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                Icons.Default.Lock,
-                                contentDescription = null,
-                                tint = blueAccent,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Text(
-                                "Change Password",
-                                fontSize = 14.sp,
-                                color = textPrimary,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Icon(
-                                imageVector = if (activeSection == 1) Icons.Default.KeyboardArrowUp
-                                              else Icons.Default.KeyboardArrowDown,
-                                contentDescription = null,
-                                tint = TextSub,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        if (activeSection == 1) {
-                            Spacer(Modifier.height(6.dp))
-                            OutlinedTextField(
-                                value = passwordInput,
-                                onValueChange = { passwordInput = it },
-                                label = { Text("New Password") },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.Default.Lock,
-                                        contentDescription = null,
-                                        tint = if (isDark) com.suresh.rsr.ui.theme.ElectricBlue
-                                               else com.suresh.rsr.ui.theme.RichNavy,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                },
-                                trailingIcon = {
-                                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                                        Icon(
-                                            imageVector = if (passwordVisible) Icons.Default.VisibilityOff
-                                                          else Icons.Default.Visibility,
-                                            contentDescription = if (passwordVisible) "Hide password"
-                                                                  else "Show password",
-                                            tint = TextSub,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                visualTransformation = if (passwordVisible) VisualTransformation.None
-                                                       else PasswordVisualTransformation(),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                                singleLine = true,
-                                colors = appFieldColors(isDark)
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            if (isLoading) {
-                                Box(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CircularProgressIndicator(
-                                        color = if (isDark) com.suresh.rsr.ui.theme.ElectricBlue else com.suresh.rsr.ui.theme.RichNavy,
-                                        modifier = Modifier.size(24.dp),
-                                        strokeWidth = 2.dp
-                                    )
-                                }
-                            } else {
-                                GradientButton(
-                                    text = "Update Password",
-                                    brush = AppGradients.ctaButtonBrush(isDark),
-                                    onClick = { viewModel.updatePassword(passwordInput) }
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(blueAccent.copy(alpha = if (isDark) 0.2f else 0.1f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Default.Lock,
+                                    contentDescription = null,
+                                    tint = blueAccent,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "Change Password",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = textPrimary
+                                )
+                                Text(
+                                    "Update your account password",
+                                    fontSize = 11.sp,
+                                    color = TextSub
+                                )
+                            }
+                            Icon(
+                                Icons.Default.ArrowForwardIos,
+                                contentDescription = null,
+                                tint = TextSub,
+                                modifier = Modifier.size(14.dp)
+                            )
                         }
                     }
                 }
@@ -401,9 +351,7 @@ fun ProfileScreen(
                         .shadow(3.dp, RoundedCornerShape(12.dp))
                         .clip(RoundedCornerShape(12.dp))
                         .background(
-                            androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                listOf(Color(0xFFFF6D00), Color(0xFFFF9800))
-                            )
+                            Brush.horizontalGradient(listOf(Color(0xFFFF6D00), Color(0xFFFF9800)))
                         )
                         .clickable { viewModel.signOut() },
                     contentAlignment = Alignment.Center
@@ -433,5 +381,238 @@ fun ProfileScreen(
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
+    }
+
+    // ── Change Password BottomSheet ───────────────────────────────────────
+    if (showChangePasswordSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { if (!isLoading) showChangePasswordSheet = false },
+            sheetState = sheetState,
+            containerColor = if (isDark) CardDark1 else White
+        ) {
+            ChangePasswordSheetContent(
+                isDark = isDark,
+                isLoading = isLoading,
+                onDismiss = { showChangePasswordSheet = false },
+                onSubmit = { current, new -> viewModel.updatePassword(current, new) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChangePasswordSheetContent(
+    isDark: Boolean,
+    isLoading: Boolean,
+    onDismiss: () -> Unit,
+    onSubmit: (currentPassword: String, newPassword: String) -> Unit
+) {
+    var currentPassword    by rememberSaveable { mutableStateOf("") }
+    var newPassword        by rememberSaveable { mutableStateOf("") }
+    var currentVisible     by rememberSaveable { mutableStateOf(false) }
+    var newVisible         by rememberSaveable { mutableStateOf(false) }
+
+    val blueAccent = Color(0xFF1A73E8)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .imePadding()
+            .padding(horizontal = 24.dp)
+            .padding(bottom = 16.dp)
+    ) {
+        // Handle bar
+        Box(
+            modifier = Modifier
+                .width(40.dp)
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(if (isDark) Color(0xFF3A4A6B) else Color(0xFFDDDDDD))
+                .align(Alignment.CenterHorizontally)
+        )
+
+        Spacer(Modifier.height(20.dp))
+
+        // Header icon + title
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
+                        Brush.linearGradient(listOf(Color(0xFF1A73E8), Color(0xFF1B3A6B)))
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.Lock,
+                    contentDescription = null,
+                    tint = White,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            Column {
+                Text(
+                    text = "Change Password",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isDark) TextOnDark else TextOnLight
+                )
+                Text(
+                    text = "Enter your current and new password",
+                    fontSize = 12.sp,
+                    color = TextSub
+                )
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
+
+        // Current Password
+        Text(
+            text = "Current Password",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = TextSub,
+            modifier = Modifier.padding(bottom = 6.dp)
+        )
+        OutlinedTextField(
+            value = currentPassword,
+            onValueChange = { currentPassword = it },
+            placeholder = { Text("Enter current password", fontSize = 13.sp) },
+            leadingIcon = {
+                Icon(
+                    Icons.Default.Lock,
+                    contentDescription = null,
+                    tint = if (isDark) com.suresh.rsr.ui.theme.ElectricBlue
+                           else com.suresh.rsr.ui.theme.RichNavy,
+                    modifier = Modifier.size(20.dp)
+                )
+            },
+            trailingIcon = {
+                IconButton(onClick = { currentVisible = !currentVisible }) {
+                    Icon(
+                        imageVector = if (currentVisible) Icons.Default.VisibilityOff
+                                      else Icons.Default.Visibility,
+                        contentDescription = null,
+                        tint = TextSub,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            visualTransformation = if (currentVisible) VisualTransformation.None
+                                   else PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            singleLine = true,
+            colors = appFieldColors(isDark)
+        )
+
+        Spacer(Modifier.height(16.dp))
+
+        // New Password
+        Text(
+            text = "New Password",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = TextSub,
+            modifier = Modifier.padding(bottom = 6.dp)
+        )
+        OutlinedTextField(
+            value = newPassword,
+            onValueChange = { newPassword = it },
+            placeholder = { Text("Minimum 6 characters", fontSize = 13.sp) },
+            leadingIcon = {
+                Icon(
+                    Icons.Default.Lock,
+                    contentDescription = null,
+                    tint = if (isDark) com.suresh.rsr.ui.theme.ElectricBlue
+                           else com.suresh.rsr.ui.theme.RichNavy,
+                    modifier = Modifier.size(20.dp)
+                )
+            },
+            trailingIcon = {
+                IconButton(onClick = { newVisible = !newVisible }) {
+                    Icon(
+                        imageVector = if (newVisible) Icons.Default.VisibilityOff
+                                      else Icons.Default.Visibility,
+                        contentDescription = null,
+                        tint = TextSub,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            visualTransformation = if (newVisible) VisualTransformation.None
+                                   else PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            singleLine = true,
+            colors = appFieldColors(isDark)
+        )
+
+        Spacer(Modifier.height(24.dp))
+
+        // Buttons row
+        if (isLoading) {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(
+                    color = if (isDark) com.suresh.rsr.ui.theme.ElectricBlue
+                            else com.suresh.rsr.ui.theme.RichNavy,
+                    modifier = Modifier.size(28.dp),
+                    strokeWidth = 2.5.dp
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Cancel
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (isDark) Color(0xFF1E3060) else Color(0xFFF0F0F0))
+                        .clickable { onDismiss() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Cancel",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextSub
+                    )
+                }
+
+                // Update Password
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            Brush.horizontalGradient(listOf(Color(0xFF1A73E8), Color(0xFF1B3A6B)))
+                        )
+                        .clickable {
+                            if (currentPassword.isNotBlank() && newPassword.isNotBlank()) {
+                                onSubmit(currentPassword, newPassword)
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Update",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = White
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
     }
 }

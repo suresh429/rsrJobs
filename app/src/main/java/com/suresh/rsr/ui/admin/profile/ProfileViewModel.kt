@@ -2,6 +2,7 @@ package com.suresh.rsr.ui.admin.profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -58,24 +59,39 @@ class ProfileViewModel : ViewModel() {
         }
     }
 
-    fun updatePassword(newPassword: String) {
+    fun updatePassword(currentPassword: String, newPassword: String) {
+        if (currentPassword.isBlank()) {
+            _message.value = "Enter your current password"
+            return
+        }
         if (newPassword.isBlank()) {
-            _message.value = "Enter password"
+            _message.value = "Enter a new password"
             return
         }
         if (newPassword.length < 6) {
-            _message.value = "Password too short, enter minimum 6 characters"
+            _message.value = "New password must be at least 6 characters"
             return
         }
-        val user = auth.currentUser ?: return
+        val user  = auth.currentUser ?: return
+        val email = user.email ?: return
         _isLoading.value = true
         viewModelScope.launch {
             try {
+                // Re-authenticate first — Firebase requires this for sensitive operations
+                val credential = EmailAuthProvider.getCredential(email, currentPassword.trim())
+                user.reauthenticate(credential).await()
                 user.updatePassword(newPassword.trim()).await()
-                _message.value = "Password is updated, sign in with new password!"
-                signOut()
+                _message.value = "Password updated successfully!"
+                // Caller handles sign-out after sheet dismisses
             } catch (e: Exception) {
-                _message.value = "Failed to update password: ${e.message}"
+                val msg = when {
+                    e.message?.contains("INVALID_LOGIN_CREDENTIALS") == true ||
+                    e.message?.contains("wrong-password") == true ||
+                    e.message?.contains("INVALID_PASSWORD") == true ->
+                        "Current password is incorrect"
+                    else -> "Failed to update password: ${e.message}"
+                }
+                _message.value = msg
             } finally {
                 _isLoading.value = false
             }
