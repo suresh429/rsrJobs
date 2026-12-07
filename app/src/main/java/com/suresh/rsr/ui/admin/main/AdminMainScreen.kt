@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -95,6 +96,7 @@ fun AdminMainScreen(
     navController: NavController,
     isShellTab: Boolean = false,
     refreshTrigger: Int = 0,
+    scrollToTopTrigger: Int = 0,
     viewModel: AdminViewModel? = null
 ) {
     val isPreview = androidx.compose.ui.platform.LocalInspectionMode.current
@@ -129,15 +131,36 @@ fun AdminMainScreen(
     val jobs = vm.jobs.collectAsLazyPagingItems()
     val isSeeding by vm.isSeeding.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val listState = rememberLazyListState()
+    var pendingScrollToTop by remember { mutableStateOf(false) }
+
+    // Scroll to top once the refresh load finishes (not before — Paging 3 restores position otherwise)
+    LaunchedEffect(jobs.loadState.refresh, pendingScrollToTop) {
+        if (pendingScrollToTop && jobs.loadState.refresh is LoadState.NotLoading) {
+            listState.scrollToItem(0)
+            pendingScrollToTop = false
+        }
+    }
 
     // Refresh when shell-level upload sheet closes
     LaunchedEffect(refreshTrigger) {
-        if (refreshTrigger > 0) jobs.refresh()
+        if (refreshTrigger > 0) {
+            jobs.refresh()
+            pendingScrollToTop = true
+        }
     }
 
-    // Refresh immediately when any job is added or edited
+    // Scroll to top when tab is re-selected
+    LaunchedEffect(scrollToTopTrigger) {
+        if (scrollToTopTrigger > 0) listState.scrollToItem(0)
+    }
+
+    // Refresh + scroll to top when any job is added or edited
     LaunchedEffect(Unit) {
-        com.suresh.rsr.data.JobsRefreshBus.events.collect { jobs.refresh() }
+        com.suresh.rsr.data.JobsRefreshBus.events.collect {
+            jobs.refresh()
+            pendingScrollToTop = true
+        }
     }
 
     // Refresh after delete.
@@ -159,6 +182,7 @@ fun AdminMainScreen(
         jobs = jobs,
         isSeeding = isSeeding,
         snackbarHostState = snackbarHostState,
+        listState = listState,
         onSeedMockData = { vm.seedMockData() },
         onDeleteJob = { id -> vm.deleteJob(id) }
     )
@@ -172,6 +196,7 @@ fun AdminMainScreenContent(
     jobs: androidx.paging.compose.LazyPagingItems<Upload>,
     isSeeding: Boolean,
     snackbarHostState: SnackbarHostState,
+    listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
     onSeedMockData: () -> Unit,
     onDeleteJob: (String) -> Unit
 ) {
@@ -243,13 +268,16 @@ fun AdminMainScreenContent(
                 }
                 else -> {
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .navigationBarsPadding(),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding = PaddingValues(
                             start = 8.dp,
                             end = 8.dp,
                             top = 8.dp,
-                            bottom = 16.dp
+                            bottom = 100.dp
                         )
                     ) {
                         items(

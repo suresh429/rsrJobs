@@ -88,6 +88,7 @@ import com.suresh.rsr.ui.theme.White
 fun ProfileScreen(
     navController: NavController,
     isShellTab: Boolean = false,
+    scrollToTopTrigger: Int = 0,
     viewModel: ProfileViewModel? = null
 ) {
     val isPreview = androidx.compose.ui.platform.LocalInspectionMode.current
@@ -99,6 +100,10 @@ fun ProfileScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollState       = rememberScrollState()
+
+    LaunchedEffect(scrollToTopTrigger) {
+        if (scrollToTopTrigger > 0) scrollState.animateScrollTo(0)
+    }
 
     var showChangePasswordSheet by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -154,12 +159,10 @@ fun ProfileScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .verticalScroll(scrollState)
                     .padding(horizontal = 16.dp)
-                    .let {
-                        if (isShellTab) it.consumeWindowInsets(WindowInsets.navigationBars)
-                        else it.navigationBarsPadding()
-                    }
-                    .verticalScroll(scrollState),
+                    .navigationBarsPadding()
+                    .padding(bottom = if (isShellTab) 100.dp else 0.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Spacer(modifier = Modifier.height(2.dp))

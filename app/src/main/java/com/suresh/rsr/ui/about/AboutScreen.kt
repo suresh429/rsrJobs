@@ -28,12 +28,15 @@ import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,6 +61,8 @@ import com.suresh.rsr.ui.theme.TextOnDark
 import com.suresh.rsr.ui.theme.TextOnLight
 import com.suresh.rsr.ui.theme.TextSub
 import com.suresh.rsr.ui.theme.White
+import androidx.navigation.NavController
+import com.suresh.rsr.ui.navigation.NavRoutes
 
 // ── Hardcoded company data ────────────────────────────────────────────────────
 private const val PHONE          = "7702959468"
@@ -78,26 +83,40 @@ private val hoursData = listOf(
 )
 
 @Composable
-fun AboutScreen() {
+fun AboutScreen(navController: NavController? = null, scrollToTopTrigger: Int = 0) {
     val isDark   = isSystemInDarkTheme()
     val context  = LocalContext.current
     val cardBg   = if (isDark) CardDark1 else White
     val textPrimary = if (isDark) TextOnDark else TextOnLight
     val divider  = if (isDark) DividerDark else DividerLight
+    val scrollState = rememberScrollState()
+
+    LaunchedEffect(scrollToTopTrigger) {
+        if (scrollToTopTrigger > 0) scrollState.animateScrollTo(0)
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(AppGradients.backgroundBrush(isDark))
     ) {
-        GradientTopBar(title = "About Us", isDark = isDark, showLogo = true)
+        GradientTopBar(
+            title = "About Us", isDark = isDark, showLogo = true,
+            actions = {
+                if (navController != null) {
+                    IconButton(onClick = { navController.navigate(NavRoutes.Login.route) }) {
+                        Icon(Icons.Default.ManageAccounts, contentDescription = "Admin", tint = White)
+                    }
+                }
+            }
+        )
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 100.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
 

@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForwardIos
+import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Button
@@ -30,6 +31,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -57,7 +59,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
 import com.suresh.rsr.ui.components.GradientTopBar
+import com.suresh.rsr.ui.navigation.NavRoutes
 import com.suresh.rsr.ui.components.appFieldColors
 import com.suresh.rsr.ui.theme.AppGradients
 import com.suresh.rsr.ui.theme.CardDark1
@@ -91,10 +95,19 @@ private val servicesList = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ServicesScreen(viewModel: ServicesViewModel = viewModel()) {
+fun ServicesScreen(
+    navController: NavController? = null,
+    viewModel: ServicesViewModel = viewModel(),
+    scrollToTopTrigger: Int = 0
+) {
     val isDark = isSystemInDarkTheme()
     val isSubmitting by viewModel.isSubmitting.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+
+    LaunchedEffect(scrollToTopTrigger) {
+        if (scrollToTopTrigger > 0) listState.scrollToItem(0)
+    }
 
     var selectedService by rememberSaveable { mutableStateOf<String?>(null) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -117,10 +130,22 @@ fun ServicesScreen(viewModel: ServicesViewModel = viewModel()) {
             .background(AppGradients.backgroundBrush(isDark))
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            GradientTopBar(title = "Our Services", isDark = isDark, showLogo = true)
+            GradientTopBar(
+                title = "Our Services", isDark = isDark, showLogo = true,
+                actions = {
+                    if (navController != null) {
+                        IconButton(onClick = { navController.navigate(NavRoutes.Login.route) }) {
+                            Icon(Icons.Default.ManageAccounts, contentDescription = "Admin", tint = White)
+                        }
+                    }
+                }
+            )
 
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                state = listState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .navigationBarsPadding(),
                 contentPadding = PaddingValues(
                     start = 12.dp, end = 12.dp, top = 12.dp, bottom = 100.dp
                 ),

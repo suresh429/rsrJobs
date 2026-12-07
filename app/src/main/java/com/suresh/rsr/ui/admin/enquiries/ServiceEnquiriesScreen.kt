@@ -69,6 +69,7 @@ import com.suresh.rsr.ui.theme.White
 fun ServiceEnquiriesScreen(
     navController: NavController,
     isShellTab: Boolean = false,
+    scrollToTopTrigger: Int = 0,
     viewModel: ServiceEnquiriesViewModel? = null
 ) {
     val isPreview = androidx.compose.ui.platform.LocalInspectionMode.current
@@ -77,6 +78,11 @@ fun ServiceEnquiriesScreen(
     val enquiries = if (isPreview) emptyList() else vm!!.enquiries.collectAsState().value
     val isLoading = if (isPreview) false else vm!!.isLoading.collectAsState().value
     val error     = if (isPreview) null else vm!!.error.collectAsState().value
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+
+    androidx.compose.runtime.LaunchedEffect(scrollToTopTrigger) {
+        if (scrollToTopTrigger > 0) listState.scrollToItem(0)
+    }
 
     // Group enquiries by service subject
     val grouped = enquiries.groupBy { it.subject }
@@ -122,12 +128,13 @@ fun ServiceEnquiriesScreen(
 
                 else -> {
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier
                             .fillMaxSize()
                             .navigationBarsPadding(),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         contentPadding = PaddingValues(
-                            start = 12.dp, end = 12.dp, top = 10.dp, bottom = 20.dp
+                            start = 12.dp, end = 12.dp, top = 10.dp, bottom = 100.dp
                         )
                     ) {
                         items(grouped.entries.toList(), key = { it.key }) { (subject, users) ->

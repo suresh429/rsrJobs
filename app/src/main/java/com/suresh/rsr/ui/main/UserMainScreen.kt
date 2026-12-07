@@ -4,17 +4,14 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,9 +25,11 @@ import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,7 +52,6 @@ import com.suresh.rsr.ui.home.HomeScreen
 import com.suresh.rsr.ui.services.ServicesScreen
 import com.suresh.rsr.ui.theme.RsrJobsTheme
 
-private val NAV_CONTAINER_HEIGHT = 80.dp
 
 @Composable
 fun UserMainScreen(navController: NavController) {
@@ -83,43 +81,48 @@ fun UserMainScreenContent(
     val isPreview = androidx.compose.ui.platform.LocalInspectionMode.current
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
+    var tab0Trigger by remember { mutableIntStateOf(0) }
+    var tab1Trigger by remember { mutableIntStateOf(0) }
+    var tab2Trigger by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(selectedTab) {
+        when (selectedTab) {
+            0 -> tab0Trigger++
+            1 -> tab1Trigger++
+            2 -> tab2Trigger++
+        }
+    }
+
     BackHandler(enabled = selectedTab != 0) { selectedTab = 0 }
 
     // Theme-aware nav colours
-    val pillBg         = if (isDark) Color(0xFF0D1B35) else Color(0xFFFFFFFF)
-    val indicatorColor  = if (isDark) Color(0xFF1E3060)  else Color(0xFFE8F0FE)
-    val selectedColor   = if (isDark) Color(0xFF90CAFF)  else Color(0xFF1769D2)
+    val pillBg         = if (isDark) Color(0xFF0D1B35) else Color(0xFFF0F2F5)
+    val pillBorder     = if (isDark) Color(0x22FFFFFF) else Color(0x20000000)
+    val indicatorColor  = if (isDark) Color(0xFF1E3060)  else Color(0xFFD0E4FF)
+    val selectedColor   = if (isDark) Color(0xFF64B5F6)  else Color(0xFF1056C0)
     val unselectedIcon  = if (isDark) Color(0xFF8A9BB5)  else Color(0xFF252525)
     val unselectedLabel = if (isDark) Color(0xFF6A7B95)  else Color(0xFF555555)
 
-    val sysNavBottom     = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val contentBottomPad = sysNavBottom + NAV_CONTAINER_HEIGHT
-
     Box(modifier = Modifier.fillMaxSize()) {
 
-        // ── Content — padded so the pill never covers it ──────────────────
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .consumeWindowInsets(WindowInsets.navigationBars)
-                .padding(bottom = contentBottomPad)
-        ) {
+        // ── Content — full screen, nav floats on top ─────────────────────
+        Box(modifier = Modifier.fillMaxSize()) {
             when (selectedTab) {
                 0 -> if (isPreview) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text("Jobs Screen", color = if (isDark) Color.White else Color.Black)
                     }
                 } else {
-                    HomeScreen(navController = navController)
+                    HomeScreen(navController = navController, scrollToTopTrigger = tab0Trigger)
                 }
                 1 -> if (isPreview) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text("Services Screen", color = if (isDark) Color.White else Color.Black)
                     }
                 } else {
-                    ServicesScreen()
+                    ServicesScreen(navController = navController, scrollToTopTrigger = tab1Trigger)
                 }
-                2 -> AboutScreen()
+                2 -> AboutScreen(navController = navController, scrollToTopTrigger = tab2Trigger)
             }
         }
 
@@ -129,7 +132,7 @@ fun UserMainScreenContent(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                .padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -137,14 +140,16 @@ fun UserMainScreenContent(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .shadow(elevation = 8.dp, shape = RoundedCornerShape(50.dp), clip = false)
+                    .shadow(elevation = 3.dp, shape = RoundedCornerShape(50.dp), clip = false)
                     .clip(RoundedCornerShape(50.dp))
                     .background(pillBg)
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                    .border(0.5.dp, pillBorder, RoundedCornerShape(50.dp))
+                    .padding(vertical = 5.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 UserNavPillItem(
+                    modifier        = Modifier.weight(1f),
                     icon            = Icons.Default.Work,
                     label           = "Jobs",
                     selected        = selectedTab == 0,
@@ -155,6 +160,7 @@ fun UserMainScreenContent(
                     onClick         = { selectedTab = 0 }
                 )
                 UserNavPillItem(
+                    modifier        = Modifier.weight(1f),
                     icon            = Icons.Default.Shield,
                     label           = "Services",
                     selected        = selectedTab == 1,
@@ -165,6 +171,7 @@ fun UserMainScreenContent(
                     onClick         = { selectedTab = 1 }
                 )
                 UserNavPillItem(
+                    modifier        = Modifier.weight(1f),
                     icon            = Icons.Default.Info,
                     label           = "About",
                     selected        = selectedTab == 2,
@@ -228,6 +235,7 @@ fun UserMainScreenPreview() {
 
 @Composable
 private fun UserNavPillItem(
+    modifier: Modifier = Modifier,
     icon: ImageVector,
     label: String,
     selected: Boolean,
@@ -239,40 +247,47 @@ private fun UserNavPillItem(
 ) {
     val bgColor by animateColorAsState(
         targetValue   = if (selected) indicatorColor else Color.Transparent,
-        animationSpec = tween(durationMillis = 250),
+        animationSpec = tween(durationMillis = 300),
         label         = "userPillBg"
     )
     val iconColor by animateColorAsState(
         targetValue   = if (selected) selectedColor else unselectedIcon,
-        animationSpec = tween(durationMillis = 250),
+        animationSpec = tween(durationMillis = 300),
         label         = "userPillIcon"
     )
     val labelColor by animateColorAsState(
         targetValue   = if (selected) selectedColor else unselectedLabel,
-        animationSpec = tween(durationMillis = 250),
+        animationSpec = tween(durationMillis = 300),
         label         = "userPillLabel"
     )
 
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50.dp))
-            .background(bgColor)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-        verticalAlignment = Alignment.CenterVertically
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector        = icon,
-            contentDescription = label,
-            tint               = iconColor,
-            modifier           = Modifier.size(18.dp)
-        )
-        Text(
-            text       = label,
-            fontSize   = 11.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color      = labelColor
-        )
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50.dp))
+                .background(bgColor)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector        = icon,
+                contentDescription = label,
+                tint               = iconColor,
+                modifier           = Modifier.size(16.dp)
+            )
+            Text(
+                text       = label,
+                fontSize   = 10.sp,
+                maxLines   = 1,
+                softWrap   = false,
+                fontWeight = FontWeight.Medium,
+                color      = labelColor
+            )
+        }
     }
 }

@@ -28,7 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.LocationOn
@@ -101,14 +101,20 @@ import kotlinx.coroutines.launch
 fun HomeScreen(
     navController: NavController,
     viewModel: HomeViewModel = viewModel(),
-    enquiryViewModel: ServicesViewModel = viewModel()
+    enquiryViewModel: ServicesViewModel = viewModel(),
+    scrollToTopTrigger: Int = 0
 ) {
     val isDark = isSystemInDarkTheme()
     val context = LocalContext.current
     val jobs = viewModel.jobs.collectAsLazyPagingItems()
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(scrollToTopTrigger) {
+        if (scrollToTopTrigger > 0) listState.scrollToItem(0)
+    }
 
     // Store the full Upload object so the detail sheet shows correct data after view-count bump.
     var selectedUpload by remember { mutableStateOf<Upload?>(null) }
@@ -165,7 +171,7 @@ fun HomeScreen(
                 showLogo = true,
                 actions = {
                     IconButton(onClick = { navController.navigate(NavRoutes.Login.route) }) {
-                        Icon(Icons.Default.AdminPanelSettings, contentDescription = "Admin", tint = White)
+                        Icon(Icons.Default.ManageAccounts, contentDescription = "Admin", tint = White)
                     }
                 }
             )
@@ -197,13 +203,16 @@ fun HomeScreen(
                     }
                     else -> {
                         LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
+                            state = listState,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .navigationBarsPadding(),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                             contentPadding = PaddingValues(
                                 start = 8.dp,
                                 end = 8.dp,
                                 top = 8.dp,
-                                bottom = 80.dp  // clears the FAB
+                                bottom = 100.dp  // clears the FAB
                             )
                         ) {
                             items(
@@ -235,25 +244,7 @@ fun HomeScreen(
             }
         }
 
-        // Gradient FAB
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .navigationBarsPadding()
-                .padding(bottom = 5.dp, end = 16.dp)
-                .size(58.dp)
-                .shadow(8.dp, CircleShape)
-                .clip(CircleShape)
-                .background(AppGradients.fabBrush(isDark))
-                .clickable {
-                    context.startActivity(
-                        Intent(Intent.ACTION_DIAL).apply { data = Uri.parse("tel:7702959468") }
-                    )
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Default.Phone, contentDescription = "Call", tint = White, modifier = Modifier.size(26.dp))
-        }
+
 
         SnackbarHost(
             hostState = snackbarHostState,
