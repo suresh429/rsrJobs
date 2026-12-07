@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.firestore.FirebaseFirestore
 import com.suresh.rsr.Constants
+import com.suresh.rsr.data.JobsRefreshBus
 import com.suresh.rsr.data.model.Upload
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -59,6 +60,7 @@ class UploadViewModel : ViewModel() {
                 _uploadProgress.value = 100
 
                 _uploadSuccess.value = true
+                JobsRefreshBus.trigger()
 
             } catch (e: Exception) {
                 _uploadError.value = e.message ?: "Upload failed"
@@ -81,6 +83,7 @@ class UploadViewModel : ViewModel() {
                 )
                 jobsCollection.document(id).set(updated).await()
                 _uploadSuccess.value = true
+                JobsRefreshBus.trigger()
             } catch (e: Exception) {
                 _uploadError.value = e.message ?: "Update failed"
             } finally {

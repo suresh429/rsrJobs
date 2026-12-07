@@ -94,20 +94,55 @@ import com.suresh.rsr.ui.theme.White
 fun AdminMainScreen(
     navController: NavController,
     isShellTab: Boolean = false,
-    viewModel: AdminViewModel = viewModel()
+    refreshTrigger: Int = 0,
+    viewModel: AdminViewModel? = null
 ) {
-    val jobs = viewModel.jobs.collectAsLazyPagingItems()
-    val isSeeding by viewModel.isSeeding.collectAsState()
+    val isPreview = androidx.compose.ui.platform.LocalInspectionMode.current
+    if (isPreview) {
+        val sampleUploads = listOf(
+            Upload(
+                id = "1",
+                currentDate = "05 Dec 2026",
+                jobType = "Android Developer",
+                description = "Looking for an experienced Android developer with Jetpack Compose experience.",
+                url = "",
+                count = 12,
+                createdAt = System.currentTimeMillis()
+            )
+        )
+        val pagingData = PagingData.from(sampleUploads)
+        val lazyPagingItems = flowOf(pagingData).collectAsLazyPagingItems()
+        val snackbarHostState = remember { SnackbarHostState() }
+        AdminMainScreenContent(
+            navController = navController,
+            isShellTab = isShellTab,
+            jobs = lazyPagingItems,
+            isSeeding = false,
+            snackbarHostState = snackbarHostState,
+            onSeedMockData = {},
+            onDeleteJob = {}
+        )
+        return
+    }
+
+    val vm: AdminViewModel = viewModel()
+    val jobs = vm.jobs.collectAsLazyPagingItems()
+    val isSeeding by vm.isSeeding.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // Refresh when shell-level upload sheet closes
+    LaunchedEffect(refreshTrigger) {
+        if (refreshTrigger > 0) jobs.refresh()
+    }
 
     // Refresh after delete.
     LaunchedEffect(Unit) {
-        viewModel.jobDeleted.collect { jobs.refresh() }
+        vm.jobDeleted.collect { jobs.refresh() }
     }
 
     // Refresh after seed completes.
     LaunchedEffect(Unit) {
-        viewModel.seedDone.collect {
+        vm.seedDone.collect {
             jobs.refresh()
             snackbarHostState.showSnackbar("50 mock jobs added!")
         }
@@ -119,8 +154,8 @@ fun AdminMainScreen(
         jobs = jobs,
         isSeeding = isSeeding,
         snackbarHostState = snackbarHostState,
-        onSeedMockData = { viewModel.seedMockData() },
-        onDeleteJob = { id -> viewModel.deleteJob(id) }
+        onSeedMockData = { vm.seedMockData() },
+        onDeleteJob = { id -> vm.deleteJob(id) }
     )
 }
 
@@ -209,7 +244,7 @@ fun AdminMainScreenContent(
                             start = 8.dp,
                             end = 8.dp,
                             top = 8.dp,
-                            bottom = 80.dp
+                            bottom = 16.dp
                         )
                     ) {
                         items(
@@ -236,27 +271,6 @@ fun AdminMainScreenContent(
                         }
                     }
                 }
-            }
-
-            // Gradient FAB
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(bottom = 5.dp, end = 16.dp)
-                    .size(56.dp)
-                    .shadow(6.dp, CircleShape)
-                    .clip(CircleShape)
-                    .background(AppGradients.fabBrush(isDark))
-                    .clickable { editUpload = null; showUploadSheet = true },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "Add Post",
-                    tint = White,
-                    modifier = Modifier.size(24.dp)
-                )
             }
 
             SnackbarHost(

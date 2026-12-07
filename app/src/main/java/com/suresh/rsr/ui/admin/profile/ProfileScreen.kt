@@ -88,12 +88,14 @@ import com.suresh.rsr.ui.theme.White
 fun ProfileScreen(
     navController: NavController,
     isShellTab: Boolean = false,
-    viewModel: ProfileViewModel = viewModel()
+    viewModel: ProfileViewModel? = null
 ) {
+    val isPreview = androidx.compose.ui.platform.LocalInspectionMode.current
     val isDark      = isSystemInDarkTheme()
-    val isLoading   by viewModel.isLoading.collectAsState()
-    val message     by viewModel.message.collectAsState()
-    val isSignedOut by viewModel.isSignedOut.collectAsState()
+    val vm: ProfileViewModel? = if (isPreview) null else viewModel()
+    val isLoading   = if (isPreview) false else vm!!.isLoading.collectAsState().value
+    val message     = if (isPreview) null else vm!!.message.collectAsState().value
+    val isSignedOut = if (isPreview) false else vm!!.isSignedOut.collectAsState().value
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollState       = rememberScrollState()
@@ -118,12 +120,12 @@ fun ProfileScreen(
                 delay(500)
                 // 3. Show success message
                 snackbarHostState.showSnackbar(it)
-                viewModel.clearMessage()
+                if (!isPreview) vm?.clearMessage()
                 // 4. Sign out → triggers navigation to Login
-                viewModel.signOut()
+                if (!isPreview) vm?.signOut()
             } else {
                 snackbarHostState.showSnackbar(it)
-                viewModel.clearMessage()
+                if (!isPreview) vm?.clearMessage()
             }
         }
     }
@@ -353,7 +355,7 @@ fun ProfileScreen(
                         .background(
                             Brush.horizontalGradient(listOf(Color(0xFFFF6D00), Color(0xFFFF9800)))
                         )
-                        .clickable { viewModel.signOut() },
+                        .clickable { if (!isPreview) vm?.signOut() },
                     contentAlignment = Alignment.Center
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -394,7 +396,7 @@ fun ProfileScreen(
                 isDark = isDark,
                 isLoading = isLoading,
                 onDismiss = { showChangePasswordSheet = false },
-                onSubmit = { current, new -> viewModel.updatePassword(current, new) }
+                onSubmit = { current, new -> if (!isPreview) vm?.updatePassword(current, new) }
             )
         }
     }

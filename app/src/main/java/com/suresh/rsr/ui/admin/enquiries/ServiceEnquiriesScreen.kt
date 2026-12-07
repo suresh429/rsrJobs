@@ -69,12 +69,14 @@ import com.suresh.rsr.ui.theme.White
 fun ServiceEnquiriesScreen(
     navController: NavController,
     isShellTab: Boolean = false,
-    viewModel: ServiceEnquiriesViewModel = viewModel()
+    viewModel: ServiceEnquiriesViewModel? = null
 ) {
+    val isPreview = androidx.compose.ui.platform.LocalInspectionMode.current
     val isDark = isSystemInDarkTheme()
-    val enquiries by viewModel.enquiries.collectAsState()
-    val isLoading by viewModel.isLoading.collectAsState()
-    val error     by viewModel.error.collectAsState()
+    val vm: ServiceEnquiriesViewModel? = if (isPreview) null else viewModel()
+    val enquiries = if (isPreview) emptyList() else vm!!.enquiries.collectAsState().value
+    val isLoading = if (isPreview) false else vm!!.isLoading.collectAsState().value
+    val error     = if (isPreview) null else vm!!.error.collectAsState().value
 
     // Group enquiries by service subject
     val grouped = enquiries.groupBy { it.subject }
@@ -90,7 +92,7 @@ fun ServiceEnquiriesScreen(
             showLogo = true,
             onBackClick = if (isShellTab) null else ({ navController.popBackStack() }),
             actions = {
-                IconButton(onClick = { viewModel.load() }) {
+                IconButton(onClick = { if (!isPreview) vm?.load() }) {
                     Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = White)
                 }
             }
