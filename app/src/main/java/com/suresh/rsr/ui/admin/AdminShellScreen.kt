@@ -4,12 +4,10 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -56,13 +54,11 @@ import com.suresh.rsr.ui.admin.enquiries.ServiceEnquiriesScreen
 import com.suresh.rsr.ui.admin.main.AdminMainScreen
 import com.suresh.rsr.ui.admin.profile.ProfileScreen
 import com.suresh.rsr.ui.admin.upload.UploadSheetContent
-import com.suresh.rsr.ui.theme.AppGradients
 import com.suresh.rsr.ui.theme.CardDark1
 import com.suresh.rsr.ui.theme.RsrJobsTheme
 import com.suresh.rsr.ui.theme.White
 
-// Pill height + top/bottom margin inside the nav container
-private val NAV_CONTAINER_HEIGHT = 80.dp
+private val NAV_CONTAINER_HEIGHT = 84.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,31 +72,25 @@ fun AdminShellScreen(navController: NavController) {
     val uploadSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     LaunchedEffect(showUploadSheet) {
-        if (showUploadSheet) {
-            uploadWasOpen = true
-        } else if (uploadWasOpen) {
-            uploadWasOpen = false
-            refreshTrigger++
-        }
+        if (showUploadSheet) uploadWasOpen = true
+        else if (uploadWasOpen) { uploadWasOpen = false; refreshTrigger++ }
     }
 
     BackHandler(enabled = selectedTab != 0) { selectedTab = 0 }
 
-    // Theme-aware nav colours (spec: #1769D2 primary, #E8F0FE selected bg)
-    val pillBg          = if (isDark) Color(0xFF0D1B35)  else Color(0xFFFFFFFF)
-    val pillBorder      = if (isDark) Color(0x18FFFFFF)  else Color(0x14000000)
-    val indicatorColor  = if (isDark) Color(0xFF1E3060)  else Color(0xFFE8F0FE)
-    val selectedColor   = if (isDark) Color(0xFF90CAFF)  else Color(0xFF1769D2)
-    val unselectedIcon  = if (isDark) Color(0xFF8A9BB5)  else Color(0xFF252525)
-    val unselectedLabel = if (isDark) Color(0xFF6A7B95)  else Color(0xFF555555)
+    val pillBg         = if (isDark) Color(0xFF0D1B35) else Color(0xFFFFFFFF)
+    val indicatorColor = if (isDark) Color(0xFF1E3060) else Color(0xFFE8F0FE)
+    val selectedColor  = if (isDark) Color(0xFF90CAFF) else Color(0xFF1769D2)
+    val unselectedIcon = if (isDark) Color(0xFF8A9BB5) else Color(0xFF252525)
+    val unselectedLbl  = if (isDark) Color(0xFF6A7B95) else Color(0xFF555555)
+    val fabColor       = if (isDark) Color(0xFF1769D2) else Color(0xFF1769D2)
 
-    // Compute bottom padding for content so the pill never covers it
-    val sysNavBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val sysNavBottom     = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val contentBottomPad = sysNavBottom + NAV_CONTAINER_HEIGHT
 
     Box(modifier = Modifier.fillMaxSize()) {
 
-        // ── Content — padded so last item is always above the pill ────────
+        // Content — padded so the floating nav never covers it
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -108,85 +98,71 @@ fun AdminShellScreen(navController: NavController) {
                 .padding(bottom = contentBottomPad)
         ) {
             when (selectedTab) {
-                0 -> AdminMainScreen(
-                    navController  = navController,
-                    isShellTab     = true,
-                    refreshTrigger = refreshTrigger
-                )
+                0 -> AdminMainScreen(navController = navController, isShellTab = true, refreshTrigger = refreshTrigger)
                 1 -> ServiceEnquiriesScreen(navController = navController, isShellTab = true)
                 2 -> ProfileScreen(navController = navController, isShellTab = true)
             }
         }
 
-        // ── Floating nav row ──────────────────────────────────────────────
-        Box(
+        // ── Full-width nav: [pill expands] [FAB at right end] ─────────────
+        Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            contentAlignment = Alignment.Center
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            // Pill — left-aligned
+            // Pill stretches to fill remaining space
             Row(
                 modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .shadow(elevation = 10.dp, shape = RoundedCornerShape(50.dp), clip = false)
+                    .weight(1f)
+                    .shadow(elevation = 8.dp, shape = RoundedCornerShape(50.dp), clip = false)
                     .clip(RoundedCornerShape(50.dp))
                     .background(pillBg)
-                    .border(0.5.dp, pillBorder, RoundedCornerShape(50.dp))
                     .padding(horizontal = 6.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 NavPillItem(
-                    icon            = Icons.Default.Home,
-                    label           = "Jobs",
-                    selected        = selectedTab == 0,
-                    selectedColor   = selectedColor,
-                    unselectedIcon  = unselectedIcon,
-                    unselectedLabel = unselectedLabel,
-                    indicatorColor  = indicatorColor,
-                    onClick         = { selectedTab = 0 }
+                    icon = Icons.Default.Home, label = "Jobs",
+                    selected = selectedTab == 0,
+                    selectedColor = selectedColor, unselectedIcon = unselectedIcon,
+                    unselectedLabel = unselectedLbl, indicatorColor = indicatorColor,
+                    onClick = { selectedTab = 0 }
                 )
                 NavPillItem(
-                    icon            = Icons.Default.Shield,
-                    label           = "Enquiries",
-                    selected        = selectedTab == 1,
-                    selectedColor   = selectedColor,
-                    unselectedIcon  = unselectedIcon,
-                    unselectedLabel = unselectedLabel,
-                    indicatorColor  = indicatorColor,
-                    onClick         = { selectedTab = 1 }
+                    icon = Icons.Default.Shield, label = "Enquiries",
+                    selected = selectedTab == 1,
+                    selectedColor = selectedColor, unselectedIcon = unselectedIcon,
+                    unselectedLabel = unselectedLbl, indicatorColor = indicatorColor,
+                    onClick = { selectedTab = 1 }
                 )
                 NavPillItem(
-                    icon            = Icons.Default.Settings,
-                    label           = "Settings",
-                    selected        = selectedTab == 2,
-                    selectedColor   = selectedColor,
-                    unselectedIcon  = unselectedIcon,
-                    unselectedLabel = unselectedLabel,
-                    indicatorColor  = indicatorColor,
-                    onClick         = { selectedTab = 2 }
+                    icon = Icons.Default.Settings, label = "Settings",
+                    selected = selectedTab == 2,
+                    selectedColor = selectedColor, unselectedIcon = unselectedIcon,
+                    unselectedLabel = unselectedLbl, indicatorColor = indicatorColor,
+                    onClick = { selectedTab = 2 }
                 )
             }
 
-            // Add Job FAB — right-aligned, separate circle
+            // Add Job — solid blue circle
             Box(
                 modifier = Modifier
-                    .align(Alignment.CenterEnd)
+                    .shadow(elevation = 8.dp, shape = CircleShape, clip = false)
                     .size(52.dp)
-                    .shadow(elevation = 10.dp, shape = CircleShape, clip = false)
                     .clip(CircleShape)
-                    .background(AppGradients.fabBrush(isDark))
+                    .background(fabColor)
                     .clickable { showUploadSheet = true },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector        = Icons.Default.Add,
+                    imageVector = Icons.Default.Add,
                     contentDescription = "Add Job",
-                    tint               = White,
-                    modifier           = Modifier.size(24.dp)
+                    tint = White,
+                    modifier = Modifier.size(24.dp)
                 )
             }
         }
@@ -198,73 +174,46 @@ fun AdminShellScreen(navController: NavController) {
             sheetState       = uploadSheetState,
             containerColor   = if (isDark) CardDark1 else White
         ) {
-            UploadSheetContent(
-                onDismiss  = { showUploadSheet = false },
-                editUpload = null
-            )
+            UploadSheetContent(onDismiss = { showUploadSheet = false }, editUpload = null)
         }
     }
 }
 
 @Composable
 private fun NavPillItem(
-    icon: ImageVector,
-    label: String,
-    selected: Boolean,
-    selectedColor: Color,
-    unselectedIcon: Color,
-    unselectedLabel: Color,
-    indicatorColor: Color,
+    icon: ImageVector, label: String, selected: Boolean,
+    selectedColor: Color, unselectedIcon: Color,
+    unselectedLabel: Color, indicatorColor: Color,
     onClick: () -> Unit
 ) {
     val bgColor by animateColorAsState(
-        targetValue    = if (selected) indicatorColor else Color.Transparent,
-        animationSpec  = tween(durationMillis = 250),
-        label          = "pillBg"
+        targetValue = if (selected) indicatorColor else Color.Transparent,
+        animationSpec = tween(220), label = "bg"
     )
     val iconColor by animateColorAsState(
-        targetValue   = if (selected) selectedColor else unselectedIcon,
-        animationSpec = tween(durationMillis = 250),
-        label         = "pillIcon"
+        targetValue = if (selected) selectedColor else unselectedIcon,
+        animationSpec = tween(220), label = "icon"
     )
     val labelColor by animateColorAsState(
-        targetValue   = if (selected) selectedColor else unselectedLabel,
-        animationSpec = tween(durationMillis = 250),
-        label         = "pillLabel"
+        targetValue = if (selected) selectedColor else unselectedLabel,
+        animationSpec = tween(220), label = "label"
     )
-
-    Box(
+    Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50.dp))
             .background(bgColor)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Icon(
-                imageVector        = icon,
-                contentDescription = label,
-                tint               = iconColor,
-                modifier           = Modifier.size(20.dp)
-            )
-            Text(
-                text       = label,
-                fontSize   = 10.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color      = labelColor
-            )
-        }
+        Icon(icon, contentDescription = label, tint = iconColor, modifier = Modifier.size(18.dp))
+        Text(label, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, color = labelColor)
     }
 }
 
 @Preview(showBackground = true)
 @Composable
 fun AdminShellScreenPreview() {
-    RsrJobsTheme {
-        AdminShellScreen(navController = rememberNavController())
-    }
+    RsrJobsTheme { AdminShellScreen(navController = rememberNavController()) }
 }

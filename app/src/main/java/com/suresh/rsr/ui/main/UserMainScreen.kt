@@ -4,12 +4,10 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -20,9 +18,11 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.Icon
@@ -86,8 +86,7 @@ fun UserMainScreenContent(
     BackHandler(enabled = selectedTab != 0) { selectedTab = 0 }
 
     // Theme-aware nav colours
-    val pillBg          = if (isDark) Color(0xFF0D1B35)  else Color(0xFFFFFFFF)
-    val pillBorder      = if (isDark) Color(0x18FFFFFF)  else Color(0x14000000)
+    val pillBg         = if (isDark) Color(0xFF0D1B35) else Color(0xFFFFFFFF)
     val indicatorColor  = if (isDark) Color(0xFF1E3060)  else Color(0xFFE8F0FE)
     val selectedColor   = if (isDark) Color(0xFF90CAFF)  else Color(0xFF1769D2)
     val unselectedIcon  = if (isDark) Color(0xFF8A9BB5)  else Color(0xFF252525)
@@ -124,23 +123,25 @@ fun UserMainScreenContent(
             }
         }
 
-        // ── Floating pill — bottom centre ─────────────────────────────────
-        Box(
+        // ── Full-width nav: [pill expands] [Call FAB at right end] ──────
+        Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 32.dp, vertical = 12.dp),
-            contentAlignment = Alignment.Center
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            // Pill stretches to fill remaining space
             Row(
                 modifier = Modifier
-                    .shadow(elevation = 10.dp, shape = RoundedCornerShape(50.dp), clip = false)
+                    .weight(1f)
+                    .shadow(elevation = 8.dp, shape = RoundedCornerShape(50.dp), clip = false)
                     .clip(RoundedCornerShape(50.dp))
                     .background(pillBg)
-                    .border(0.5.dp, pillBorder, RoundedCornerShape(50.dp))
                     .padding(horizontal = 6.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 UserNavPillItem(
@@ -172,6 +173,31 @@ fun UserMainScreenContent(
                     unselectedLabel = unselectedLabel,
                     indicatorColor  = indicatorColor,
                     onClick         = { selectedTab = 2 }
+                )
+            }
+
+            // Call FAB — solid blue circle
+            val context = androidx.compose.ui.platform.LocalContext.current
+            Box(
+                modifier = Modifier
+                    .shadow(elevation = 8.dp, shape = CircleShape, clip = false)
+                    .size(52.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF1769D2))
+                    .clickable {
+                        val intent = android.content.Intent(
+                            android.content.Intent.ACTION_DIAL,
+                            android.net.Uri.parse("tel:${com.suresh.rsr.Constants.COMPANY_PHONE}")
+                        )
+                        context.startActivity(intent)
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector        = Icons.Default.Phone,
+                    contentDescription = "Call Us",
+                    tint               = Color.White,
+                    modifier           = Modifier.size(24.dp)
                 )
             }
         }
@@ -227,30 +253,26 @@ private fun UserNavPillItem(
         label         = "userPillLabel"
     )
 
-    Box(
+    Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50.dp))
             .background(bgColor)
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Icon(
-                imageVector        = icon,
-                contentDescription = label,
-                tint               = iconColor,
-                modifier           = Modifier.size(20.dp)
-            )
-            Text(
-                text       = label,
-                fontSize   = 10.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color      = labelColor
-            )
-        }
+        Icon(
+            imageVector        = icon,
+            contentDescription = label,
+            tint               = iconColor,
+            modifier           = Modifier.size(18.dp)
+        )
+        Text(
+            text       = label,
+            fontSize   = 11.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color      = labelColor
+        )
     }
 }
