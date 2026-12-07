@@ -31,12 +31,8 @@ import com.suresh.rsr.ui.splash.SplashScreen
 fun AppNavigation(navController: NavHostController = rememberNavController()) {
     val context = LocalContext.current
 
-    // Real-time connectivity using NetworkCallback (API 24+, non-deprecated).
-    // Starts with the actual current state so the banner never flashes at launch when online.
     val isOnline by produceState(initialValue = true) {
         val cm = context.getSystemService(ConnectivityManager::class.java)
-
-        // Resolve the real initial state before registering the callback.
         value = cm.activeNetwork?.let { net ->
             cm.getNetworkCapabilities(net)
                 ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -58,7 +54,6 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
 
     Box(modifier = Modifier.fillMaxSize()) {
 
-        // ── All screens ──────────────────────────────────────────────
         NavHost(
             navController = navController,
             startDestination = NavRoutes.Splash.route
@@ -92,7 +87,6 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
             }
         }
 
-        // ── Connectivity banner — overlays every screen from the top ─
         InternetBanner(
             isOnline = isOnline,
             modifier = Modifier.align(Alignment.TopCenter)

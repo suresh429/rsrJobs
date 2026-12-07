@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
@@ -64,7 +65,7 @@ fun AdminShellScreen(navController: NavController) {
         NavigationBar(
             containerColor = barBg,
             tonalElevation = 0.dp,
-            windowInsets = WindowInsets(0, 0, 0, 60)
+            windowInsets = WindowInsets.navigationBars
         ) {
             adminNavItems.forEachIndexed { index, item ->
                 val selected = selectedTab == index

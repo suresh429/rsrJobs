@@ -64,9 +64,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.navigation.compose.rememberNavController
+import androidx.paging.PagingData
+import kotlinx.coroutines.flow.flowOf
 import com.google.firebase.auth.FirebaseAuth
 import com.suresh.rsr.data.model.Upload
 import com.suresh.rsr.ui.admin.upload.UploadSheetContent
+import com.suresh.rsr.ui.components.EmptyStateBox
 import com.suresh.rsr.ui.components.GradientTopBar
 import com.suresh.rsr.ui.components.PaginationFooter
 import com.suresh.rsr.ui.components.ShimmerJobList
@@ -77,6 +82,7 @@ import com.suresh.rsr.ui.theme.DividerDark
 import com.suresh.rsr.ui.theme.DividerLight
 import com.suresh.rsr.ui.theme.ElectricBlue
 import com.suresh.rsr.ui.theme.RichNavy
+import com.suresh.rsr.ui.theme.RsrJobsTheme
 import com.suresh.rsr.ui.theme.SlateText
 import com.suresh.rsr.ui.theme.TextOnDark
 import com.suresh.rsr.ui.theme.TextOnLight
@@ -90,17 +96,8 @@ fun AdminMainScreen(
     isShellTab: Boolean = false,
     viewModel: AdminViewModel = viewModel()
 ) {
-    val isDark = isSystemInDarkTheme()
     val jobs = viewModel.jobs.collectAsLazyPagingItems()
     val isSeeding by viewModel.isSeeding.collectAsState()
-
-    var showUploadSheet by rememberSaveable { mutableStateOf(false) }
-    var editUpload by remember { mutableStateOf<Upload?>(null) }
-    var kebabUpload by remember { mutableStateOf<Upload?>(null) }
-    var uploadSheetWasOpen by remember { mutableStateOf(false) }
-
-    val uploadSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val kebabSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val snackbarHostState = remember { SnackbarHostState() }
 
     // Refresh after delete.
@@ -115,6 +112,38 @@ fun AdminMainScreen(
             snackbarHostState.showSnackbar("50 mock jobs added!")
         }
     }
+
+    AdminMainScreenContent(
+        navController = navController,
+        isShellTab = isShellTab,
+        jobs = jobs,
+        isSeeding = isSeeding,
+        snackbarHostState = snackbarHostState,
+        onSeedMockData = { viewModel.seedMockData() },
+        onDeleteJob = { id -> viewModel.deleteJob(id) }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AdminMainScreenContent(
+    navController: NavController,
+    isShellTab: Boolean = false,
+    jobs: androidx.paging.compose.LazyPagingItems<Upload>,
+    isSeeding: Boolean,
+    snackbarHostState: SnackbarHostState,
+    onSeedMockData: () -> Unit,
+    onDeleteJob: (String) -> Unit
+) {
+    val isDark = isSystemInDarkTheme()
+
+    var showUploadSheet by rememberSaveable { mutableStateOf(false) }
+    var editUpload by remember { mutableStateOf<Upload?>(null) }
+    var kebabUpload by remember { mutableStateOf<Upload?>(null) }
+    var uploadSheetWasOpen by remember { mutableStateOf(false) }
+
+    val uploadSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val kebabSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     // Refresh the paged list whenever the upload/edit sheet is closed after being open.
     LaunchedEffect(showUploadSheet) {
@@ -136,26 +165,6 @@ fun AdminMainScreen(
             isDark = isDark,
             showLogo = true,
             actions = {
-                // ── Seed button (remove once pagination is verified) ──────────
-                IconButton(
-                    onClick = { viewModel.seedMockData() },
-                    enabled = !isSeeding
-                ) {
-                    if (isSeeding) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            color = White,
-                            strokeWidth = 2.dp
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Default.BugReport,
-                            contentDescription = "Seed test data",
-                            tint = White
-                        )
-                    }
-                }
-                // ─────────────────────────────────────────────────────────────
                 if (!isShellTab) {
                     IconButton(onClick = {
                         navController.navigate(NavRoutes.ServiceEnquiries.route)
@@ -186,14 +195,10 @@ fun AdminMainScreen(
                     ShimmerJobList(isDark = isDark)
                 }
                 jobs.itemCount == 0 -> {
-                    Text(
-                        text = "No Posts Added",
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(16.dp),
-                        color = SlateText,
-                        textAlign = TextAlign.Center,
-                        fontSize = 16.sp
+                    EmptyStateBox(
+                        icon = Icons.Default.Work,
+                        title = "No Job Posts Yet",
+                        subtitle = "Tap the + button below to post\nyour first job listing."
                     )
                 }
                 else -> {
@@ -238,7 +243,7 @@ fun AdminMainScreen(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .navigationBarsPadding()
-                    .padding(16.dp)
+                    .padding(bottom = 5.dp, end = 16.dp)
                     .size(56.dp)
                     .shadow(6.dp, CircleShape)
                     .clip(CircleShape)
@@ -291,7 +296,7 @@ fun AdminMainScreen(
                     showUploadSheet = true
                 },
                 onDelete = {
-                    kebabUpload?.id?.let { id -> viewModel.deleteJob(id) }
+                    kebabUpload?.id?.let { id -> onDeleteJob(id) }
                     kebabUpload = null
                 }
             )
@@ -395,6 +400,8 @@ fun AdminJobCard(upload: Upload, isDark: Boolean, onKebab: () -> Unit) {
     val metaColor    = if (isDark) TextSub else Color(0xFF78909C)
     val accentColors = adminAvatarColorsFor(upload.jobType)
     val accentBrush  = Brush.linearGradient(accentColors)
+    val title        = (upload.jobType ?: "Job Opening").split(" ").joinToString(" ") { it.replaceFirstChar(Char::uppercaseChar) }
+    val location     = (upload.location ?: "Visakhapatnam, AP").split(" ").joinToString(" ") { it.replaceFirstChar(Char::uppercaseChar) }
 
     Box(
         modifier = Modifier
@@ -437,7 +444,7 @@ fun AdminJobCard(upload: Upload, isDark: Boolean, onKebab: () -> Unit) {
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = upload.jobType ?: "Job Opening",
+                        text = title,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = textPrimary,
@@ -454,7 +461,7 @@ fun AdminJobCard(upload: Upload, isDark: Boolean, onKebab: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.LocationOn, null, tint = metaColor, modifier = Modifier.size(11.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Visakhapatnam, AP", fontSize = 11.sp, color = metaColor)
+                        Text(location, fontSize = 11.sp, color = metaColor)
                     }
                 }
 
@@ -520,5 +527,45 @@ fun AdminJobCard(upload: Upload, isDark: Boolean, onKebab: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun AdminMainScreenPreview() {
+    RsrJobsTheme {
+        val sampleUploads = listOf(
+            Upload(
+                id = "1",
+                currentDate = "05 Dec 2026",
+                jobType = "Android Developer",
+                description = "Looking for an experienced Android developer with Jetpack Compose experience.",
+                url = "",
+                count = 12,
+                createdAt = System.currentTimeMillis()
+            ),
+            Upload(
+                id = "2",
+                currentDate = "06 Dec 2026",
+                jobType = "Flutter Developer",
+                description = "Looking for a Flutter developer for cross-platform mobile app development.",
+                url = "",
+                count = 8,
+                createdAt = System.currentTimeMillis() - 3600000
+            )
+        )
+        val pagingData = PagingData.from(sampleUploads)
+        val lazyPagingItems = flowOf(pagingData).collectAsLazyPagingItems()
+        val snackbarHostState = remember { SnackbarHostState() }
+
+        AdminMainScreenContent(
+            navController = rememberNavController(),
+            isShellTab = false,
+            jobs = lazyPagingItems,
+            isSeeding = false,
+            snackbarHostState = snackbarHostState,
+            onSeedMockData = {},
+            onDeleteJob = {}
+        )
     }
 }

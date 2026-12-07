@@ -32,7 +32,7 @@ class UploadViewModel : ViewModel() {
     private val firestore = FirebaseFirestore.getInstance()
     private val jobsCollection = firestore.collection(Constants.FIRESTORE_JOBS_COLLECTION)
 
-    fun uploadJob(jobType: String, description: String) {
+    fun uploadJob(jobType: String, location: String, description: String) {
         _isUploading.value = true
         _uploadError.value = null
         _uploadProgress.value = 0
@@ -47,6 +47,7 @@ class UploadViewModel : ViewModel() {
                     id = newDoc.id,
                     currentDate = formattedDate,
                     jobType = jobType,
+                    location = location.ifBlank { null },
                     description = description,
                     url = "",
                     count = 0L,
@@ -67,13 +68,17 @@ class UploadViewModel : ViewModel() {
         }
     }
 
-    fun updateJob(upload: Upload, jobType: String, description: String) {
+    fun updateJob(upload: Upload, jobType: String, location: String, description: String) {
         _isUploading.value = true
         _uploadError.value = null
         viewModelScope.launch {
             try {
                 val id = upload.id ?: return@launch
-                val updated = upload.copy(jobType = jobType, description = description)
+                val updated = upload.copy(
+                    jobType = jobType,
+                    location = location.ifBlank { null },
+                    description = description
+                )
                 jobsCollection.document(id).set(updated).await()
                 _uploadSuccess.value = true
             } catch (e: Exception) {

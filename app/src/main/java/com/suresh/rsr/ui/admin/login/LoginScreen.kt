@@ -19,10 +19,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -43,6 +46,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,16 +54,18 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.suresh.rsr.R
 import com.suresh.rsr.ui.navigation.NavRoutes
+import com.suresh.rsr.ui.components.appGradientFieldColors
+import com.suresh.rsr.ui.theme.AccentAmber
 import com.suresh.rsr.ui.theme.AccentOrange
 import com.suresh.rsr.ui.theme.AccentRed
 import com.suresh.rsr.ui.theme.DeepNavy
+import com.suresh.rsr.ui.theme.ElectricBlue
 import com.suresh.rsr.ui.theme.RichNavy
 import com.suresh.rsr.ui.theme.TextSub
 import com.suresh.rsr.ui.theme.White
 
 // Logo brand colors
-private val LogoNavy   = Color(0xFF1B3A6B)
-private val LogoOrange = Color(0xFFFF7000)
+private val LogoNavy = Color(0xFF1B3A6B)
 
 @Composable
 fun LoginScreen(
@@ -70,8 +76,9 @@ fun LoginScreen(
     val loginError by viewModel.loginError.collectAsState()
     val isLoggedIn by viewModel.isLoggedIn.collectAsState()
 
-    var email    by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
+    var email           by rememberSaveable { mutableStateOf("") }
+    var password        by rememberSaveable { mutableStateOf("") }
+    var passwordVisible by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(isLoggedIn) {
         if (isLoggedIn) {
@@ -106,12 +113,12 @@ fun LoginScreen(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(20.dp))
-                        .background(LogoOrange.copy(alpha = 0.12f))
+                        .background(ElectricBlue.copy(alpha = 0.12f))
                         .padding(horizontal = 16.dp, vertical = 5.dp)
                 ) {
                     Text(
                         text = "ADMIN PORTAL",
-                        color = LogoOrange,
+                        color = ElectricBlue,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 2.sp
@@ -164,7 +171,7 @@ fun LoginScreen(
                         Icon(
                             Icons.Default.Email,
                             contentDescription = null,
-                            tint = if (email.isNotEmpty()) LogoOrange else White.copy(alpha = 0.5f),
+                            tint = if (email.isNotEmpty()) ElectricBlue else White.copy(alpha = 0.5f),
                             modifier = Modifier.size(20.dp)
                         )
                     },
@@ -172,17 +179,7 @@ fun LoginScreen(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = White.copy(alpha = 0.08f),
-                        unfocusedContainerColor = White.copy(alpha = 0.05f),
-                        focusedBorderColor = LogoOrange,
-                        unfocusedBorderColor = White.copy(alpha = 0.25f),
-                        focusedLabelColor = LogoOrange,
-                        unfocusedLabelColor = White.copy(alpha = 0.5f),
-                        focusedTextColor = White,
-                        unfocusedTextColor = White,
-                        cursorColor = LogoOrange
-                    )
+                    colors = appGradientFieldColors()
                 )
 
                 Spacer(Modifier.height(16.dp))
@@ -196,26 +193,28 @@ fun LoginScreen(
                         Icon(
                             Icons.Default.Lock,
                             contentDescription = null,
-                            tint = if (password.isNotEmpty()) LogoOrange else White.copy(alpha = 0.5f),
+                            tint = if (password.isNotEmpty()) ElectricBlue else White.copy(alpha = 0.5f),
                             modifier = Modifier.size(20.dp)
                         )
                     },
+                    trailingIcon = {
+                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                            Icon(
+                                imageVector = if (passwordVisible) Icons.Default.VisibilityOff
+                                              else Icons.Default.Visibility,
+                                contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                                tint = White.copy(alpha = 0.6f),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
+                    visualTransformation = if (passwordVisible) VisualTransformation.None
+                                          else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = White.copy(alpha = 0.08f),
-                        unfocusedContainerColor = White.copy(alpha = 0.05f),
-                        focusedBorderColor = LogoOrange,
-                        unfocusedBorderColor = White.copy(alpha = 0.25f),
-                        focusedLabelColor = LogoOrange,
-                        unfocusedLabelColor = White.copy(alpha = 0.5f),
-                        focusedTextColor = White,
-                        unfocusedTextColor = White,
-                        cursorColor = LogoOrange
-                    )
+                    colors = appGradientFieldColors()
                 )
 
                 if (loginError != null) {
@@ -233,7 +232,7 @@ fun LoginScreen(
                 // Sign In button
                 if (isLoading) {
                     CircularProgressIndicator(
-                        color = LogoOrange,
+                        color = ElectricBlue,
                         modifier = Modifier.size(38.dp),
                         strokeWidth = 3.dp
                     )
@@ -245,7 +244,7 @@ fun LoginScreen(
                             .clip(RoundedCornerShape(14.dp))
                             .background(
                                 Brush.horizontalGradient(
-                                    listOf(LogoOrange, Color(0xFFFF9A30))
+                                    listOf(AccentOrange, AccentAmber)
                                 )
                             ),
                         contentAlignment = Alignment.Center

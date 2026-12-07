@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.suresh.rsr.ui.components.appFieldColors
 import com.suresh.rsr.ui.theme.AccentAmber
 import com.suresh.rsr.ui.theme.AccentOrange
 import com.suresh.rsr.ui.theme.AppGradients
@@ -73,13 +75,11 @@ fun UploadSheetContent(
     val isEditMode = editUpload != null
 
     val textPrimary = if (isDark) TextOnDark else TextOnLight
-    val fieldContainerColor = if (isDark) CardDark2 else Color(0xFFF5F8FF)
-    val borderFocused = if (isDark) ElectricBlue else RichNavy
-    val borderUnfocused = if (isDark) ElectricBlue.copy(alpha = 0.35f) else RichNavy.copy(alpha = 0.3f)
-    val labelFocused = if (isDark) ElectricBlue else RichNavy
-    val labelUnfocused = if (isDark) TextSub else TextSub
+    val accent = if (isDark) ElectricBlue else RichNavy
+    val fieldColors = appFieldColors(isDark)
 
     var jobType by rememberSaveable { mutableStateOf(editUpload?.jobType ?: "") }
+    var location by rememberSaveable { mutableStateOf(editUpload?.location ?: "") }
     var description by rememberSaveable { mutableStateOf(editUpload?.description ?: "") }
     var jobTypeError by rememberSaveable { mutableStateOf<String?>(null) }
     var descriptionError by rememberSaveable { mutableStateOf<String?>(null) }
@@ -129,7 +129,7 @@ fun UploadSheetContent(
                 Icon(
                     imageVector = Icons.Default.Work,
                     contentDescription = null,
-                    tint = if (jobType.isNotEmpty()) borderFocused else labelUnfocused,
+                    tint = if (jobType.isNotEmpty()) accent else TextSub,
                     modifier = Modifier.size(20.dp)
                 )
             },
@@ -140,17 +140,28 @@ fun UploadSheetContent(
                 { Text(it, color = com.suresh.rsr.ui.theme.AccentRed, fontSize = 12.sp) }
             },
             shape = RoundedCornerShape(14.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = fieldContainerColor,
-                unfocusedContainerColor = fieldContainerColor,
-                focusedBorderColor = borderFocused,
-                unfocusedBorderColor = borderUnfocused,
-                focusedLabelColor = labelFocused,
-                unfocusedLabelColor = labelUnfocused,
-                focusedTextColor = textPrimary,
-                unfocusedTextColor = textPrimary,
-                cursorColor = borderFocused
-            )
+            colors = fieldColors
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        // Location field
+        OutlinedTextField(
+            value = location,
+            onValueChange = { location = it },
+            label = { Text("Job Location") },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Default.LocationOn,
+                    contentDescription = null,
+                    tint = if (location.isNotEmpty()) accent else TextSub,
+                    modifier = Modifier.size(20.dp)
+                )
+            },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            colors = fieldColors
         )
 
         Spacer(Modifier.height(12.dp))
@@ -168,7 +179,7 @@ fun UploadSheetContent(
                 Icon(
                     imageVector = Icons.Default.Description,
                     contentDescription = null,
-                    tint = if (description.isNotEmpty()) borderFocused else labelUnfocused,
+                    tint = if (description.isNotEmpty()) accent else TextSub,
                     modifier = Modifier.size(20.dp)
                 )
             },
@@ -180,17 +191,7 @@ fun UploadSheetContent(
                 { Text(it, color = com.suresh.rsr.ui.theme.AccentRed, fontSize = 12.sp) }
             },
             shape = RoundedCornerShape(14.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = fieldContainerColor,
-                unfocusedContainerColor = fieldContainerColor,
-                focusedBorderColor = borderFocused,
-                unfocusedBorderColor = borderUnfocused,
-                focusedLabelColor = labelFocused,
-                unfocusedLabelColor = labelUnfocused,
-                focusedTextColor = textPrimary,
-                unfocusedTextColor = textPrimary,
-                cursorColor = borderFocused
-            )
+            colors = fieldColors
         )
 
         if (uploadError != null) {
@@ -245,8 +246,8 @@ fun UploadSheetContent(
                         if (jobType.isBlank()) { jobTypeError = "Job title is required"; valid = false }
                         if (description.isBlank()) { descriptionError = "Description is required"; valid = false }
                         if (valid) {
-                            if (isEditMode) viewModel.updateJob(editUpload!!, jobType, description)
-                            else viewModel.uploadJob(jobType, description)
+                            if (isEditMode) viewModel.updateJob(editUpload!!, jobType, location, description)
+                            else viewModel.uploadJob(jobType, location, description)
                         }
                     },
                     modifier = Modifier.fillMaxWidth().height(52.dp),

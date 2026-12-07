@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForwardIos
+import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -47,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.suresh.rsr.ui.components.GradientTopBar
+import com.suresh.rsr.ui.components.appFieldColors
 import com.suresh.rsr.ui.theme.AppGradients
 import com.suresh.rsr.ui.theme.CardDark1
 import com.suresh.rsr.ui.theme.RichNavy
@@ -240,16 +243,8 @@ private fun EnquiryForm(
     var phone   by rememberSaveable { mutableStateOf("") }
     var message by rememberSaveable { mutableStateOf("") }
 
-    val textColor    = if (isDark) TextOnDark else TextOnLight
-    val fieldColors  = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor   = Color(0xFF1A73E8),
-        unfocusedBorderColor = if (isDark) Color(0xFF2A3A5A) else Color(0xFFCCCCCC),
-        focusedLabelColor    = Color(0xFF1A73E8),
-        unfocusedLabelColor  = TextSub,
-        focusedTextColor     = textColor,
-        unfocusedTextColor   = textColor,
-        cursorColor          = Color(0xFF1A73E8)
-    )
+    val textColor   = if (isDark) TextOnDark else TextOnLight
+    val fieldColors = appFieldColors(isDark)
 
     Column(
         modifier = Modifier
@@ -301,12 +296,7 @@ private fun EnquiryForm(
             readOnly = true,
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
-            colors = OutlinedTextFieldDefaults.colors(
-                disabledTextColor = textColor,
-                disabledContainerColor = Color.Transparent,
-                disabledBorderColor = if (isDark) Color(0xFF2A3A5A) else Color(0xFFCCCCCC),
-                disabledLabelColor = TextSub
-            ),
+            colors = appFieldColors(isDark),
             enabled = false
         )
         OutlinedTextField(
@@ -322,44 +312,33 @@ private fun EnquiryForm(
 
         Spacer(Modifier.height(4.dp))
 
-        // Send Enquiry button — red gradient matching Image #7
-        Button(
-            onClick = {
-                if (name.isNotBlank() && email.isNotBlank() && phone.isNotBlank() && message.isNotBlank()) {
-                    onSubmit(name, email, phone, message)
-                }
-            },
+        // Send Enquiry button
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp),
-            enabled = !isSubmitting,
-            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-            contentPadding = PaddingValues(0.dp),
-            shape = RoundedCornerShape(8.dp)
+                .height(50.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(
+                    Brush.horizontalGradient(listOf(Color(0xFF1A73E8), Color(0xFF1B3A6B)))
+                )
+                .clickable(enabled = !isSubmitting) {
+                    if (name.isNotBlank() && email.isNotBlank() && phone.isNotBlank() && message.isNotBlank()) {
+                        onSubmit(name, email, phone, message)
+                    }
+                },
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.horizontalGradient(listOf(Color(0xFFE53935), Color(0xFFB71C1C))),
-                        RoundedCornerShape(8.dp)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                if (isSubmitting) {
-                    CircularProgressIndicator(
-                        color = White,
-                        modifier = Modifier.size(22.dp),
-                        strokeWidth = 2.5.dp
-                    )
-                } else {
-                    Text(
-                        text = "SEND ENQUIRY",
-                        color = White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
-                    )
+            if (isSubmitting) {
+                CircularProgressIndicator(
+                    color = White,
+                    modifier = Modifier.size(22.dp),
+                    strokeWidth = 2.5.dp
+                )
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Send, null, tint = White, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Send Enquiry", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = White)
                 }
             }
         }

@@ -5,18 +5,16 @@ apply plugin: 'com.google.gms.google-services'
 
 android {
 
-    // Release signing: copy keystore to this Mac and uncomment when building release APK
-    // signingConfigs {
-    //     release {
-    //         storeFile file('/path/to/rsrcounsultancy.jks')
-    //         storePassword '...'
-    //         keyAlias 'prismsoft'
-    //         keyPassword '...'
-    //     }
-    // }
+    signingConfigs {
+        release {
+            storeFile file('/Users/suresh/Documents/flutterProjects/rsrJobs/jks/rsrcounsultancy.jks')
+            storePassword '10b11a0429'
+            keyAlias 'prismsoft'
+            keyPassword 'killari429'
+        }
+    }
 
     compileSdk 37
-
     defaultConfig {
         applicationId "com.suresh.rsr"
         minSdk 24
@@ -31,7 +29,7 @@ android {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             debuggable false
-            // signingConfig signingConfigs.release
+            signingConfig signingConfigs.release
         }
         debug {
             debuggable true
@@ -49,6 +47,7 @@ android {
 
     buildFeatures {
         compose true
+        buildConfig true
     }
 
     composeOptions {
@@ -71,6 +70,7 @@ dependencies {
     implementation 'com.google.firebase:firebase-firestore'
     implementation 'com.google.firebase:firebase-storage'
     implementation 'com.google.firebase:firebase-auth'
+    implementation 'com.google.firebase:firebase-config'
 
     // Jetpack Compose BOM
     implementation platform('androidx.compose:compose-bom:2024.09.03')

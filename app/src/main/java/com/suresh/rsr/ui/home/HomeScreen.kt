@@ -75,10 +75,12 @@ import androidx.navigation.NavController
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.suresh.rsr.data.model.Upload
+import com.suresh.rsr.ui.components.EmptyStateBox
 import com.suresh.rsr.ui.components.GradientButton
 import com.suresh.rsr.ui.components.GradientTopBar
 import com.suresh.rsr.ui.components.PaginationFooter
 import com.suresh.rsr.ui.components.ShimmerJobList
+import com.suresh.rsr.ui.components.appFieldColors
 import com.suresh.rsr.ui.navigation.NavRoutes
 import com.suresh.rsr.ui.theme.AccentOrange
 import com.suresh.rsr.ui.theme.AppGradients
@@ -90,9 +92,6 @@ import com.suresh.rsr.ui.theme.TextOnDark
 import com.suresh.rsr.ui.theme.TextOnLight
 import com.suresh.rsr.ui.theme.TextSub
 import com.suresh.rsr.ui.services.ServicesViewModel
-import com.suresh.rsr.ui.theme.Blue500
-import com.suresh.rsr.ui.theme.Navy900
-import com.suresh.rsr.ui.theme.Slate700
 import com.suresh.rsr.ui.theme.White
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -176,21 +175,20 @@ fun HomeScreen(
                         ShimmerJobList(isDark = isDark)
                     }
                     jobs.loadState.refresh is LoadState.Error && jobs.itemCount == 0 -> {
-                        val error = (jobs.loadState.refresh as LoadState.Error).error
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(
-                                text = error.message ?: "Failed to load jobs",
-                                color = TextSub,
-                                textAlign = TextAlign.Center,
-                                fontSize = 15.sp,
-                                modifier = Modifier.padding(32.dp)
-                            )
-                        }
+                        EmptyStateBox(
+                            icon = Icons.Default.Work,
+                            title = "Failed to Load Jobs",
+                            subtitle = "Check your internet connection\nand pull down to refresh.",
+                            iconTint = Color(0xFFE53935),
+                            iconBg = Color(0xFFE53935).copy(alpha = 0.1f)
+                        )
                     }
                     jobs.loadState.refresh is LoadState.NotLoading && jobs.itemCount == 0 -> {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("No Posts Added Today", color = TextSub, fontSize = 15.sp)
-                        }
+                        EmptyStateBox(
+                            icon = Icons.Default.Work,
+                            title = "No Jobs Available",
+                            subtitle = "New job openings will appear here.\nCheck back soon!"
+                        )
                     }
                     else -> {
                         LazyColumn(
@@ -237,7 +235,7 @@ fun HomeScreen(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
-                .padding(20.dp)
+                .padding(bottom = 5.dp, end = 16.dp)
                 .size(58.dp)
                 .shadow(8.dp, CircleShape)
                 .clip(CircleShape)
@@ -324,6 +322,8 @@ fun JobCard(upload: Upload, isDark: Boolean, onClick: () -> Unit) {
     val metaColor    = if (isDark) TextSub else Color(0xFF78909C)
     val accentColors = avatarColorsFor(upload.jobType)
     val accentBrush  = Brush.linearGradient(accentColors)
+    val title        = (upload.jobType ?: "Job Opening").split(" ").joinToString(" ") { it.replaceFirstChar(Char::uppercaseChar) }
+    val location     = (upload.location ?: "Visakhapatnam, AP").split(" ").joinToString(" ") { it.replaceFirstChar(Char::uppercaseChar) }
 
     Box(
         modifier = Modifier
@@ -367,7 +367,7 @@ fun JobCard(upload: Upload, isDark: Boolean, onClick: () -> Unit) {
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = upload.jobType ?: "Job Opening",
+                        text = title,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = textPrimary,
@@ -384,7 +384,7 @@ fun JobCard(upload: Upload, isDark: Boolean, onClick: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.LocationOn, null, tint = metaColor, modifier = Modifier.size(11.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Visakhapatnam, AP", fontSize = 11.sp, color = metaColor)
+                        Text(location, fontSize = 11.sp, color = metaColor)
                     }
                 }
 
@@ -458,6 +458,8 @@ fun JobDetailSheet(upload: Upload, isDark: Boolean, onEnquiry: () -> Unit) {
     val textPrimary  = if (isDark) TextOnDark else TextOnLight
     val dividerColor = if (isDark) DividerDark else DividerLight
 
+    val detailTitle = (upload.jobType ?: "Job Opening").split(" ").joinToString(" ") { it.replaceFirstChar(Char::uppercaseChar) }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -467,7 +469,7 @@ fun JobDetailSheet(upload: Upload, isDark: Boolean, onEnquiry: () -> Unit) {
         Spacer(Modifier.height(8.dp))
 
         Text(
-            text = upload.jobType ?: "Job Opening",
+            text = detailTitle,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
             color = if (isDark) TextOnDark else RichNavy
@@ -541,18 +543,7 @@ private fun JobEnquiryForm(
     var message by rememberSaveable { mutableStateOf("") }
 
     val textPrimary = if (isDark) TextOnDark else TextOnLight
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedContainerColor   = if (isDark) Slate700 else White,
-        unfocusedContainerColor = if (isDark) Slate700 else White,
-        focusedBorderColor      = if (isDark) Blue500 else Navy900,
-        unfocusedBorderColor    = if (isDark) Blue500.copy(alpha = 0.5f) else Navy900.copy(alpha = 0.4f),
-        focusedLabelColor       = if (isDark) Blue500 else Navy900,
-        unfocusedLabelColor     = if (isDark) Blue500.copy(alpha = 0.7f) else Navy900.copy(alpha = 0.6f),
-        disabledContainerColor  = if (isDark) Slate700.copy(alpha = 0.6f) else Color(0xFFF5F5F5),
-        disabledBorderColor     = if (isDark) Blue500.copy(alpha = 0.3f) else Navy900.copy(alpha = 0.2f),
-        disabledLabelColor      = TextSub,
-        disabledTextColor       = textPrimary
-    )
+    val fieldColors = appFieldColors(isDark)
 
     Column(
         modifier = Modifier
@@ -637,7 +628,7 @@ private fun JobEnquiryForm(
                 .height(50.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(
-                    Brush.horizontalGradient(listOf(Color(0xFFE53935), Color(0xFFB71C1C)))
+                    Brush.horizontalGradient(listOf(Color(0xFF1A73E8), Color(0xFF1B3A6B)))
                 )
                 .clickable(enabled = !isSubmitting) {
                     onSubmit(name, email, phone, message)
@@ -648,9 +639,9 @@ private fun JobEnquiryForm(
                 CircularProgressIndicator(color = White, modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Send, null, tint = White, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Send, null, tint = White, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("SEND ENQUIRY", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = White)
+                    Text("Send Enquiry", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = White)
                 }
             }
         }

@@ -7,6 +7,7 @@ data class Upload(
     var id: String? = null,
     var currentDate: String? = null,
     var jobType: String? = null,
+    var location: String? = null,
     var description: String? = null,
     var url: String? = null,
     var count: Long = 0L,

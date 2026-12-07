@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Shield
@@ -16,6 +17,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,8 +28,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import com.suresh.rsr.AppUpdateViewModel
 import com.suresh.rsr.ui.about.AboutScreen
+import com.suresh.rsr.ui.components.AppUpdateSheet
 import com.suresh.rsr.ui.home.HomeScreen
 import com.suresh.rsr.ui.services.ServicesScreen
 
@@ -44,7 +49,11 @@ fun UserMainScreen(navController: NavController) {
     val isDark = isSystemInDarkTheme()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
-    // Back press on non-Jobs tabs → return to Jobs
+    val updateViewModel: AppUpdateViewModel = viewModel()
+    val showUpdate        by updateViewModel.showUpdate.collectAsState()
+    val forceUpdate       by updateViewModel.forceUpdate.collectAsState()
+    val latestVersionCode by updateViewModel.latestVersionCode.collectAsState()
+
     BackHandler(enabled = selectedTab != 0) { selectedTab = 0 }
 
     val barBg          = if (isDark) Color(0xFF0A1628) else Color(0xFFFFFFFF)
@@ -65,7 +74,7 @@ fun UserMainScreen(navController: NavController) {
         NavigationBar(
             containerColor = barBg,
             tonalElevation = 0.dp,
-            windowInsets = WindowInsets(0, 0, 0, 60)
+            windowInsets = WindowInsets.navigationBars
         ) {
             navItems.forEachIndexed { index, item ->
                 val selected = selectedTab == index
@@ -93,5 +102,13 @@ fun UserMainScreen(navController: NavController) {
                 )
             }
         }
+    }
+
+    if (showUpdate) {
+        AppUpdateSheet(
+            onDismiss         = { updateViewModel.dismiss() },
+            isMandatory       = forceUpdate,
+            latestVersionCode = latestVersionCode
+        )
     }
 }

@@ -46,8 +46,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.suresh.rsr.data.model.UserLeads
+import com.suresh.rsr.ui.components.EmptyStateBox
 import com.suresh.rsr.ui.components.GradientButton
 import com.suresh.rsr.ui.components.GradientTopBar
+import com.suresh.rsr.ui.components.appFieldColors
 import com.suresh.rsr.ui.theme.AppGradients
 import com.suresh.rsr.ui.theme.Amber400
 import com.suresh.rsr.ui.theme.AmberDark
@@ -92,14 +94,10 @@ fun UserLeadsScreen(
                     )
                 }
                 leads.isEmpty() -> {
-                    Text(
-                        text = "No Leads Found",
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(16.dp),
-                        color = SlateText,
-                        textAlign = TextAlign.Center,
-                        fontSize = 16.sp
+                    EmptyStateBox(
+                        icon = Icons.Default.Person,
+                        title = "No Leads Found",
+                        subtitle = "Job applications submitted by users\nwill appear here."
                     )
                 }
                 else -> {
@@ -278,14 +276,7 @@ fun LeadDialog(
                     label = { Text("Review Message") },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 3,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = if (isDark) Slate700 else com.suresh.rsr.ui.theme.White,
-                        unfocusedContainerColor = if (isDark) Slate700 else com.suresh.rsr.ui.theme.White,
-                        focusedBorderColor = if (isDark) Blue500 else Navy900,
-                        unfocusedBorderColor = if (isDark) Blue500.copy(alpha = 0.5f) else Navy900.copy(alpha = 0.4f),
-                        focusedLabelColor = if (isDark) Blue500 else Navy900,
-                        unfocusedLabelColor = if (isDark) Blue500.copy(alpha = 0.7f) else Navy900.copy(alpha = 0.6f)
-                    )
+                    colors = appFieldColors(isDark)
                 )
             }
         },

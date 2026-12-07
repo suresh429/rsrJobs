@@ -1,5 +1,6 @@
 package com.suresh.rsr.ui.admin.enquiries
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.firestore.FirebaseFirestore
@@ -23,18 +24,34 @@ class ServiceEnquiriesViewModel : ViewModel() {
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    private val _error = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _error.asStateFlow()
+
     init { load() }
 
     fun load() {
         _isLoading.value = true
+        _error.value = null
         viewModelScope.launch {
             try {
                 val snapshot = collection
                     .orderBy("createdAt", Query.Direction.DESCENDING)
                     .get().await()
                 _enquiries.value = snapshot.documents.mapNotNull { it.toObject(ServiceEnquiry::class.java) }
-            } catch (_: Exception) {
-                _enquiries.value = emptyList()
+                Log.d("Enquiries", "Loaded ${_enquiries.value.size} enquiries")
+            } catch (e: Exception) {
+                Log.e("Enquiries", "Failed to load: ${e.message}", e)
+                // Fallback: try without orderBy in case index is missing
+                try {
+                    val snapshot = collection.get().await()
+                    _enquiries.value = snapshot.documents
+                        .mapNotNull { it.toObject(ServiceEnquiry::class.java) }
+                        .sortedByDescending { it.createdAt }
+                    Log.d("Enquiries", "Fallback loaded ${_enquiries.value.size} enquiries")
+                } catch (e2: Exception) {
+                    Log.e("Enquiries", "Fallback also failed: ${e2.message}", e2)
+                    _error.value = e2.message ?: "Failed to load enquiries"
+                }
             } finally {
                 _isLoading.value = false
             }
@@ -46,7 +63,9 @@ class ServiceEnquiriesViewModel : ViewModel() {
             try {
                 collection.document(id).delete().await()
                 _enquiries.value = _enquiries.value.filter { it.id != id }
-            } catch (_: Exception) { }
+            } catch (e: Exception) {
+                Log.e("Enquiries", "Delete failed: ${e.message}", e)
+            }
         }
     }
 }

@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Phone
@@ -49,12 +48,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.suresh.rsr.data.model.ServiceEnquiry
+import com.suresh.rsr.ui.components.EmptyStateBox
 import com.suresh.rsr.ui.components.GradientTopBar
 import com.suresh.rsr.ui.components.ShimmerJobList
 import com.suresh.rsr.ui.theme.CardDark1
@@ -75,6 +74,7 @@ fun ServiceEnquiriesScreen(
     val isDark = isSystemInDarkTheme()
     val enquiries by viewModel.enquiries.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
+    val error     by viewModel.error.collectAsState()
 
     // Group enquiries by service subject
     val grouped = enquiries.groupBy { it.subject }
@@ -100,13 +100,21 @@ fun ServiceEnquiriesScreen(
             when {
                 isLoading -> ShimmerJobList(isDark = isDark)
 
+                error != null -> {
+                    EmptyStateBox(
+                        icon = Icons.Default.Shield,
+                        title = "Unable to Load Enquiries",
+                        subtitle = "Something went wrong while fetching data.\nTap refresh to try again.",
+                        iconTint = Color(0xFFE53935),
+                        iconBg = Color(0xFFE53935).copy(alpha = 0.1f)
+                    )
+                }
+
                 enquiries.isEmpty() -> {
-                    Text(
-                        text = "No enquiries yet",
-                        modifier = Modifier.align(Alignment.Center),
-                        color = TextSub,
-                        fontSize = 15.sp,
-                        textAlign = TextAlign.Center
+                    EmptyStateBox(
+                        icon = Icons.Default.Shield,
+                        title = "No Enquiries Yet",
+                        subtitle = "Service enquiries submitted by users\nwill appear here."
                     )
                 }
 
@@ -124,8 +132,7 @@ fun ServiceEnquiriesScreen(
                             ServiceGroupCard(
                                 subject = subject,
                                 users = users,
-                                isDark = isDark,
-                                onDelete = { id -> viewModel.delete(id) }
+                                isDark = isDark
                             )
                         }
                     }
@@ -139,8 +146,7 @@ fun ServiceEnquiriesScreen(
 private fun ServiceGroupCard(
     subject: String,
     users: List<ServiceEnquiry>,
-    isDark: Boolean,
-    onDelete: (String) -> Unit
+    isDark: Boolean
 ) {
     val cardBg  = if (isDark) CardDark1 else White
     val divider = if (isDark) DividerDark else DividerLight
@@ -244,8 +250,7 @@ private fun ServiceGroupCard(
                         UserEnquiryRow(
                             enquiry = enquiry,
                             isDark = isDark,
-                            textPrimary = textPrimary,
-                            onDelete = { enquiry.id?.let { onDelete(it) } }
+                            textPrimary = textPrimary
                         )
                         if (index < users.lastIndex) {
                             Box(
@@ -267,8 +272,7 @@ private fun ServiceGroupCard(
 private fun UserEnquiryRow(
     enquiry: ServiceEnquiry,
     isDark: Boolean,
-    textPrimary: Color,
-    onDelete: () -> Unit
+    textPrimary: Color
 ) {
     val context = LocalContext.current
 
@@ -348,23 +352,5 @@ private fun UserEnquiryRow(
             )
         }
 
-        Spacer(Modifier.width(6.dp))
-
-        // Delete button
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .background(Color(0xFFE53935).copy(alpha = 0.1f))
-                .clickable { onDelete() },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.Default.Delete,
-                contentDescription = "Delete",
-                tint = Color(0xFFE53935),
-                modifier = Modifier.size(18.dp)
-            )
-        }
     }
 }

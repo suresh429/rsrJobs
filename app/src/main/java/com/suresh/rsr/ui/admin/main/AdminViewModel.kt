@@ -77,6 +77,9 @@ class AdminViewModel : ViewModel() {
      * Each document gets a unique [createdAt] so ordering + pagination work correctly.
      * Call once from the Admin screen for testing; remove the button when done.
      */
+    /**
+     * Clears all existing jobs from Firestore, then seeds fresh security-related mock data.
+     */
     fun seedMockData() {
         if (_isSeeding.value) return
         _isSeeding.value = true
@@ -84,17 +87,26 @@ class AdminViewModel : ViewModel() {
         viewModelScope.launch {
             try {
                 val collection = firestore.collection(Constants.FIRESTORE_JOBS_COLLECTION)
-                val now = System.currentTimeMillis()
-                // Space entries 1 hour apart so createdAt DESC ordering is obvious.
-                val oneHour = 60 * 60 * 1000L
 
+                // ── Step 1: delete all existing documents ────────────────
+                val existing = collection.get().await()
+                if (existing.documents.isNotEmpty()) {
+                    // Firestore batch limit = 500 ops
+                    existing.documents.chunked(400).forEach { chunk ->
+                        val deleteBatch: WriteBatch = firestore.batch()
+                        chunk.forEach { deleteBatch.delete(it.reference) }
+                        deleteBatch.commit().await()
+                    }
+                }
+
+                // ── Step 2: seed new security-related mock data ──────────
+                val now = System.currentTimeMillis()
+                val oneHour = 60 * 60 * 1000L
                 val mockJobs = buildMockJobs(now, oneHour)
 
-                // Firestore batch limit = 500 ops; 50 jobs fits in one batch.
                 val batch: WriteBatch = firestore.batch()
                 mockJobs.forEach { upload ->
-                    val doc = collection.document()
-                    batch.set(doc, upload)
+                    batch.set(collection.document(), upload)
                 }
                 batch.commit().await()
 
@@ -108,44 +120,57 @@ class AdminViewModel : ViewModel() {
 
     private fun buildMockJobs(now: Long, oneHour: Long): List<Upload> {
         val jobTitles = listOf(
-            "Android Developer",
-            "iOS Developer",
-            "Full Stack Developer",
-            "React Native Developer",
-            "Flutter Developer",
-            "Backend Engineer",
-            "DevOps Engineer",
-            "Data Scientist",
-            "Machine Learning Engineer",
-            "UI/UX Designer",
-            "Product Manager",
-            "QA Engineer",
-            "Cloud Architect",
-            "Cyber Security Analyst",
-            "Database Administrator",
-            "Business Analyst",
-            "Project Manager",
-            "Technical Lead",
-            "System Administrator",
-            "Network Engineer",
-            "Frontend Developer",
-            "Python Developer",
-            "Java Developer",
-            "Kotlin Developer",
-            "Swift Developer"
+            "Security Guard",
+            "Corporate Security Officer",
+            "Event Security Staff",
+            "Night Shift Security Guard",
+            "Armed Security Guard",
+            "Retail Security Officer",
+            "Bank Security Guard",
+            "Hospital Security Officer",
+            "Mall Security Guard",
+            "Industrial Security Guard",
+            "Residential Security Guard",
+            "VIP Protection Officer",
+            "CCTV Control Room Operator",
+            "Access Control Officer",
+            "Crowd Control / Bouncer",
+            "School Security Guard",
+            "Hotel Security Staff",
+            "Warehouse Security Guard",
+            "Site Security Supervisor",
+            "Fire & Safety Officer",
+            "Logistics Security Guard",
+            "Airport Ground Security",
+            "Apartment Security Guard",
+            "Executive Security Escort",
+            "Construction Site Guard"
         )
 
         val descriptions = listOf(
-            "Looking for an experienced developer with strong problem-solving skills and 3+ years of industry experience. Must be proficient in modern frameworks and version control systems.",
-            "Immediate opening for a passionate engineer to join our fast-growing startup. You will work closely with the product team to build scalable, high-performance solutions.",
-            "We are hiring a skilled professional to design and develop robust applications. Strong communication skills and ability to work in an Agile environment required.",
-            "Exciting opportunity to work on cutting-edge technology. The ideal candidate should have hands-on experience with cloud services and microservices architecture.",
-            "Join our dynamic team and help us build the next generation of digital products. Experience with CI/CD pipelines and test-driven development is a plus.",
-            "We are looking for a detail-oriented individual who thrives in a collaborative environment. Must have strong analytical skills and passion for continuous learning.",
-            "Great opportunity for a mid to senior-level professional. You will lead technical discussions and mentor junior developers while delivering high-quality code.",
-            "Remote-friendly position available for the right candidate. We offer competitive pay, flexible hours, and a great work culture with regular team events.",
-            "Immediate joiners preferred. The role involves end-to-end ownership of features from design to deployment. 2-5 years of relevant experience required.",
-            "We seek a motivated individual with a solid foundation in computer science and a track record of delivering projects on time within budget constraints."
+            "Immediate opening for security guard. Minimum 10th pass, ex-military or ex-police candidates preferred. Day and night shifts available. Uniform and accommodation provided.",
+            "Corporate security officer required for a reputed company in Visakhapatnam. Must have valid security training certificate. Salary: 12,000–15,000/month. Immediate joiners preferred.",
+            "Event security staff needed for large-scale events and exhibitions. Good physical fitness, crowd management skills required. Contract and permanent positions available.",
+            "Night shift security guard required for a residential complex. Alert and physically fit candidates preferred. Prior experience of 1+ year in security field mandatory.",
+            "Armed security guard required for bank/cash-in-transit duties. Must hold valid weapons license and security guard license. 2–3 years minimum experience required.",
+            "Retail store security officer required at leading supermarket. Responsible for loss prevention, customer safety, and access monitoring. Rotational shifts apply.",
+            "Security guard required for hospital premises. Polite, disciplined, and trained in emergency response. Ability to handle sensitive situations calmly is essential.",
+            "Security supervisors required for industrial plant in Vizag. Minimum 3 years supervisory experience. Must be capable of managing a team of 10+ guards.",
+            "CCTV control room operator required. Must have basic computer knowledge and experience monitoring surveillance systems. 24x7 shift operation. Training will be provided.",
+            "Fire and safety officer required for a manufacturing unit. Diploma in fire safety or equivalent certification mandatory. Knowledge of first aid and evacuation protocols essential."
+        )
+
+        val locations = listOf(
+            "Visakhapatnam, AP",
+            "Hyderabad, TS",
+            "Vijayawada, AP",
+            "Tirupati, AP",
+            "Guntur, AP",
+            "Rajahmundry, AP",
+            "Nellore, AP",
+            "Kakinada, AP",
+            "Kurnool, AP",
+            "Warangal, TS"
         )
 
         val dates = listOf(
@@ -156,11 +181,11 @@ class AdminViewModel : ViewModel() {
         return List(50) { index ->
             Upload(
                 currentDate = dates[index % dates.size],
-                jobType = jobTitles[index % jobTitles.size] +
-                        if (index >= jobTitles.size) " (${index / jobTitles.size + 1})" else "",
+                jobType = jobTitles[index % jobTitles.size],
+                location = locations[index % locations.size],
                 description = descriptions[index % descriptions.size],
                 url = "",
-                count = (index * 3L),
+                count = (index * 2L),
                 createdAt = now - (index * oneHour)
             )
         }

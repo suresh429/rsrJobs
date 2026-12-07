@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,8 +31,11 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SnackbarHost
@@ -54,6 +58,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -62,13 +67,12 @@ import com.google.firebase.auth.FirebaseAuth
 import com.suresh.rsr.R
 import com.suresh.rsr.ui.components.GradientButton
 import com.suresh.rsr.ui.components.GradientTopBar
+import com.suresh.rsr.ui.components.appFieldColors
 import com.suresh.rsr.ui.navigation.NavRoutes
 import com.suresh.rsr.ui.theme.AppGradients
-import com.suresh.rsr.ui.theme.Blue500
 import com.suresh.rsr.ui.theme.CardDark1
 import com.suresh.rsr.ui.theme.DividerDark
 import com.suresh.rsr.ui.theme.DividerLight
-import com.suresh.rsr.ui.theme.Navy900
 import com.suresh.rsr.ui.theme.Slate700
 import com.suresh.rsr.ui.theme.TextOnDark
 import com.suresh.rsr.ui.theme.TextOnLight
@@ -87,10 +91,12 @@ fun ProfileScreen(
     val isSignedOut by viewModel.isSignedOut.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val scrollState = rememberScrollState()
 
-    // 0 = none, 1 = change email, 2 = change password
-    var activeSection by rememberSaveable { mutableStateOf(0) }
-    var passwordInput by rememberSaveable { mutableStateOf("") }
+    // 0 = none, 1 = change password
+    var activeSection   by rememberSaveable { mutableStateOf(0) }
+    var passwordInput   by rememberSaveable { mutableStateOf("") }
+    var passwordVisible by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(isSignedOut) {
         if (isSignedOut) {
@@ -123,13 +129,18 @@ fun ProfileScreen(
             onBackClick = if (isShellTab) null else ({ navController.popBackStack() })
         )
 
-        Box(modifier = Modifier.weight(1f)) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .background(AppGradients.backgroundBrush(isDark))
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp)
+                    .let { if (!isShellTab) it.navigationBarsPadding() else it }
                     .imePadding()
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(scrollState),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Spacer(modifier = Modifier.height(2.dp))
@@ -325,6 +336,7 @@ fun ProfileScreen(
                         }
 
                         if (activeSection == 1) {
+                            Spacer(Modifier.height(6.dp))
                             OutlinedTextField(
                                 value = passwordInput,
                                 onValueChange = { passwordInput = it },
@@ -333,21 +345,29 @@ fun ProfileScreen(
                                     Icon(
                                         Icons.Default.Lock,
                                         contentDescription = null,
-                                        tint = if (isDark) Blue500 else Navy900
+                                        tint = if (isDark) com.suresh.rsr.ui.theme.ElectricBlue
+                                               else com.suresh.rsr.ui.theme.RichNavy,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 },
+                                trailingIcon = {
+                                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                        Icon(
+                                            imageVector = if (passwordVisible) Icons.Default.VisibilityOff
+                                                          else Icons.Default.Visibility,
+                                            contentDescription = if (passwordVisible) "Hide password"
+                                                                  else "Show password",
+                                            tint = TextSub,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                },
                                 modifier = Modifier.fillMaxWidth(),
-                                visualTransformation = PasswordVisualTransformation(),
+                                visualTransformation = if (passwordVisible) VisualTransformation.None
+                                                       else PasswordVisualTransformation(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                                 singleLine = true,
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = if (isDark) Slate700 else White,
-                                    unfocusedContainerColor = if (isDark) Slate700 else White,
-                                    focusedBorderColor = if (isDark) Blue500 else Navy900,
-                                    unfocusedBorderColor = if (isDark) Blue500.copy(alpha = 0.5f) else Navy900.copy(alpha = 0.4f),
-                                    focusedLabelColor = if (isDark) Blue500 else Navy900,
-                                    unfocusedLabelColor = if (isDark) Blue500.copy(alpha = 0.7f) else Navy900.copy(alpha = 0.6f)
-                                )
+                                colors = appFieldColors(isDark)
                             )
                             Spacer(Modifier.height(8.dp))
                             if (isLoading) {
@@ -356,7 +376,7 @@ fun ProfileScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     CircularProgressIndicator(
-                                        color = if (isDark) Blue500 else Navy900,
+                                        color = if (isDark) com.suresh.rsr.ui.theme.ElectricBlue else com.suresh.rsr.ui.theme.RichNavy,
                                         modifier = Modifier.size(24.dp),
                                         strokeWidth = 2.dp
                                     )
@@ -382,7 +402,7 @@ fun ProfileScreen(
                         .clip(RoundedCornerShape(12.dp))
                         .background(
                             androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                listOf(Color(0xFFE53935), Color(0xFFB71C1C))
+                                listOf(Color(0xFFFF6D00), Color(0xFFFF9800))
                             )
                         )
                         .clickable { viewModel.signOut() },
