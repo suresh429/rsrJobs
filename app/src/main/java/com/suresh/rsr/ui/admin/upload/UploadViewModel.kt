@@ -56,8 +56,13 @@ class UploadViewModel : ViewModel() {
 
         viewModelScope.launch {
             try {
-                val uid          = auth.currentUser?.uid
-                val employeeName = if (uid != null) fetchEmployeeName(uid) else ""
+                val uid = auth.currentUser?.uid
+                if (uid == null) {
+                    _uploadError.value = "Session expired. Please sign in again."
+                    _isUploading.value = false
+                    return@launch
+                }
+                val employeeName = fetchEmployeeName(uid)
                 val formattedDate = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
                     .format(Calendar.getInstance().time)
 

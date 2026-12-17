@@ -4,14 +4,19 @@ apply plugin: 'kotlin-kapt'
 apply plugin: 'com.google.gms.google-services'
 apply plugin: 'org.jetbrains.kotlin.plugin.compose'
 
+// Load signing credentials from local.properties (git-ignored)
+def localProps = new Properties()
+def localPropsFile = rootProject.file('local.properties')
+if (localPropsFile.exists()) localProps.load(new FileInputStream(localPropsFile))
+
 android {
 
     signingConfigs {
         release {
-            storeFile file('/Users/suresh/Documents/flutterProjects/rsrJobs/jks/rsrcounsultancy.jks')
-            storePassword '10b11a0429'
-            keyAlias 'prismsoft'
-            keyPassword 'killari429'
+            storeFile     file(localProps['keystore.storeFile']     ?: '')
+            storePassword      localProps['keystore.storePassword'] ?: ''
+            keyAlias           localProps['keystore.keyAlias']      ?: ''
+            keyPassword        localProps['keystore.keyPassword']   ?: ''
         }
     }
 
