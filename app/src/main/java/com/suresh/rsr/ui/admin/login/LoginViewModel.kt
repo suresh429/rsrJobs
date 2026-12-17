@@ -50,14 +50,26 @@ class LoginViewModel : ViewModel() {
                     .document(uid).get().await()
 
                 if (!userDoc.exists()) {
-                    // This must be the original admin (pre-role-system). Write admin role.
+                    // This must be the original admin (pre-role-system). Write full admin profile.
+                    val displayName = auth.currentUser?.displayName ?: ""
                     db.collection(Constants.FIRESTORE_USERS_COLLECTION).document(uid).set(
                         mapOf(
                             "role"      to UserRole.ADMIN,
-                            "email"     to (email.trim()),
+                            "name"      to displayName,
+                            "email"     to email.trim().lowercase(),
+                            "phone"     to "",
                             "createdAt" to System.currentTimeMillis()
                         )
                     ).await()
+                } else if (userDoc.getString("name") == null) {
+                    // Doc exists but was created before name/phone fields — patch it
+                    val displayName = auth.currentUser?.displayName ?: ""
+                    db.collection(Constants.FIRESTORE_USERS_COLLECTION).document(uid)
+                        .update(mapOf(
+                            "name"  to displayName,
+                            "email" to email.trim().lowercase(),
+                            "phone" to (userDoc.getString("phone") ?: "")
+                        )).await()
                 }
 
                 _isLoggedIn.value = true

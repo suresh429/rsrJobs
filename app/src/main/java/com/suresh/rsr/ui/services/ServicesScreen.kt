@@ -22,18 +22,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
-import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Shield
-import com.google.firebase.auth.FirebaseAuth
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -63,7 +59,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.suresh.rsr.ui.components.GradientTopBar
-import com.suresh.rsr.ui.navigation.NavRoutes
 import com.suresh.rsr.ui.components.appFieldColors
 import com.suresh.rsr.ui.theme.AppGradients
 import com.suresh.rsr.ui.theme.CardDark1
@@ -132,22 +127,8 @@ fun ServicesScreen(
             .background(AppGradients.backgroundBrush(isDark))
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            val isLoggedIn = remember { FirebaseAuth.getInstance().currentUser != null }
             GradientTopBar(
-                title = "Our Services", isDark = isDark, showLogo = true,
-                actions = {
-                    if (navController != null) {
-                        IconButton(onClick = {
-                            navController.navigate(NavRoutes.UnifiedAuth.route())
-                        }) {
-                            Icon(
-                                if (isLoggedIn) Icons.Default.AccountCircle else Icons.AutoMirrored.Filled.Login,
-                                contentDescription = if (isLoggedIn) "Account" else "Login",
-                                tint = White
-                            )
-                        }
-                    }
-                }
+                title = "Our Services", isDark = isDark, showLogo = true
             )
 
             LazyColumn(

@@ -19,6 +19,7 @@ object Constants {
 
     // ── Cloud Function names ──────────────────────────────────────────────
     const val FUNCTION_CREATE_EMPLOYEE = "createEmployee"
+    const val FUNCTION_DELETE_EMPLOYEE = "deleteEmployee"
     const val FUNCTION_SEND_NOTIFICATION = "sendNotification"
 
     // ── Firebase Web API key (public — same key bundled in google-services.json) ─
