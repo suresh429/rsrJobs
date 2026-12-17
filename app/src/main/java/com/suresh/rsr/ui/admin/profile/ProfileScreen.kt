@@ -110,7 +110,7 @@ fun ProfileScreen(
 
     LaunchedEffect(isSignedOut) {
         if (isSignedOut) {
-            navController.navigate(NavRoutes.Login.route) {
+            navController.navigate(NavRoutes.UserMain.route) {
                 popUpTo(0) { inclusive = true }
             }
         }
@@ -148,6 +148,7 @@ fun ProfileScreen(
         GradientTopBar(
             title = "Settings",
             isDark = isDark,
+            showLogo = true,
             onBackClick = if (isShellTab) null else ({ navController.popBackStack() })
         )
 

@@ -17,13 +17,23 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.suresh.rsr.ui.admin.AdminShellScreen
+import com.suresh.rsr.ui.admin.employees.AdminEmployeesScreen
 import com.suresh.rsr.ui.admin.enquiries.ServiceEnquiriesScreen
 import com.suresh.rsr.ui.admin.leads.UserLeadsScreen
-import com.suresh.rsr.ui.admin.login.LoginScreen
 import com.suresh.rsr.ui.admin.main.AdminMainScreen
 import com.suresh.rsr.ui.admin.profile.ProfileScreen
+import com.suresh.rsr.ui.apply.ResumeFormScreen
+import com.suresh.rsr.ui.auth.CandidateAuthScreen
+import com.suresh.rsr.ui.auth.ForgotPasswordScreen
+import com.suresh.rsr.ui.auth.UnifiedAuthScreen
+import com.suresh.rsr.ui.candidate.CandidateMainScreen
+import com.suresh.rsr.ui.candidate.MyApplicationsScreen
 import com.suresh.rsr.ui.components.InternetBanner
+import com.suresh.rsr.ui.employee.EmployeeApplicantsScreen
+import com.suresh.rsr.ui.employee.EmployeeShellScreen
+import com.suresh.rsr.ui.employee.ScheduleInterviewScreen
 import com.suresh.rsr.ui.home.HomeScreen
+import com.suresh.rsr.ui.job.JobDetailScreen
 import com.suresh.rsr.ui.main.UserMainScreen
 import com.suresh.rsr.ui.splash.SplashScreen
 
@@ -58,17 +68,68 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
             navController = navController,
             startDestination = NavRoutes.Splash.route
         ) {
+
+            // ── Splash ────────────────────────────────────────────────────────
             composable(NavRoutes.Splash.route) {
                 SplashScreen(navController = navController)
             }
+
+            // ── Guest / Public ────────────────────────────────────────────────
             composable(NavRoutes.UserMain.route) {
                 UserMainScreen(navController = navController)
             }
             composable(NavRoutes.Home.route) {
                 HomeScreen(navController = navController)
             }
+
+            // ── Auth (Unified) ─────────────────────────────────────────────────
+            composable(
+                route = NavRoutes.UnifiedAuth.route,
+                arguments = listOf(
+                    androidx.navigation.navArgument("jobId") {
+                        defaultValue = "none"
+                        nullable = false
+                    }
+                )
+            ) { backStackEntry ->
+                val jobId = backStackEntry.arguments?.getString("jobId") ?: "none"
+                UnifiedAuthScreen(
+                    navController = navController,
+                    jobId = jobId
+                )
+            }
+            composable(NavRoutes.ForgotPassword.route) {
+                ForgotPasswordScreen(navController = navController)
+            }
+
+            // ── Candidate ─────────────────────────────────────────────────────
+            composable(NavRoutes.CandidateMain.route) {
+                CandidateMainScreen(navController = navController)
+            }
+            // Legacy route — forward to UnifiedAuth
+            composable(NavRoutes.CandidateAuth.route) { backStackEntry ->
+                val jobId = backStackEntry.arguments?.getString("jobId") ?: "none"
+                UnifiedAuthScreen(
+                    navController = navController,
+                    jobId = jobId
+                )
+            }
+            composable(NavRoutes.JobDetail.route) { backStackEntry ->
+                val jobId = backStackEntry.arguments?.getString("jobId") ?: ""
+                JobDetailScreen(navController = navController, jobId = jobId)
+            }
+            composable(NavRoutes.ResumeForm.route) { backStackEntry ->
+                val jobId = backStackEntry.arguments?.getString("jobId") ?: ""
+                ResumeFormScreen(navController = navController, jobId = jobId)
+            }
+            composable(NavRoutes.MyApplications.route) {
+                MyApplicationsScreen(navController = navController)
+            }
+
+            // ── Admin ─────────────────────────────────────────────────────────
+            // Legacy Login route — forward to UnifiedAuth
             composable(NavRoutes.Login.route) {
-                LoginScreen(navController = navController)
+                UnifiedAuthScreen(navController = navController)
             }
             composable(NavRoutes.AdminMain.route) {
                 AdminMainScreen(navController = navController)
@@ -84,6 +145,22 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
             }
             composable(NavRoutes.ServiceEnquiries.route) {
                 ServiceEnquiriesScreen(navController = navController)
+            }
+            composable(NavRoutes.AdminEmployees.route) {
+                AdminEmployeesScreen(navController = navController)
+            }
+
+            // ── Employee ──────────────────────────────────────────────────────
+            composable(NavRoutes.EmployeeShell.route) {
+                EmployeeShellScreen(navController = navController)
+            }
+            composable(NavRoutes.EmployeeApplicants.route) { backStackEntry ->
+                val jobId = backStackEntry.arguments?.getString("jobId") ?: "all"
+                EmployeeApplicantsScreen(navController = navController, jobId = jobId)
+            }
+            composable(NavRoutes.ScheduleInterview.route) { backStackEntry ->
+                val applicationId = backStackEntry.arguments?.getString("applicationId") ?: ""
+                ScheduleInterviewScreen(navController = navController, applicationId = applicationId)
             }
         }
 

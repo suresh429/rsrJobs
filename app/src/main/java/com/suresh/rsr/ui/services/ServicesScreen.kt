@@ -22,10 +22,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowForwardIos
-import androidx.compose.material.icons.filled.ManageAccounts
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
+import androidx.compose.material.icons.automirrored.filled.Login
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Shield
+import com.google.firebase.auth.FirebaseAuth
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -130,12 +132,19 @@ fun ServicesScreen(
             .background(AppGradients.backgroundBrush(isDark))
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
+            val isLoggedIn = remember { FirebaseAuth.getInstance().currentUser != null }
             GradientTopBar(
                 title = "Our Services", isDark = isDark, showLogo = true,
                 actions = {
                     if (navController != null) {
-                        IconButton(onClick = { navController.navigate(NavRoutes.Login.route) }) {
-                            Icon(Icons.Default.ManageAccounts, contentDescription = "Admin", tint = White)
+                        IconButton(onClick = {
+                            navController.navigate(NavRoutes.UnifiedAuth.route())
+                        }) {
+                            Icon(
+                                if (isLoggedIn) Icons.Default.AccountCircle else Icons.AutoMirrored.Filled.Login,
+                                contentDescription = if (isLoggedIn) "Account" else "Login",
+                                tint = White
+                            )
                         }
                     }
                 }
@@ -144,10 +153,9 @@ fun ServicesScreen(
             LazyColumn(
                 state = listState,
                 modifier = Modifier
-                    .fillMaxSize()
-                    .navigationBarsPadding(),
+                    .fillMaxSize(),
                 contentPadding = PaddingValues(
-                    start = 12.dp, end = 12.dp, top = 12.dp, bottom = 100.dp
+                    start = 12.dp, end = 12.dp, top = 12.dp, bottom = 10.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -247,7 +255,7 @@ private fun ServiceCard(service: String, isDark: Boolean, onClick: () -> Unit) {
             Spacer(Modifier.width(8.dp))
 
             Icon(
-                imageVector = Icons.Default.ArrowForwardIos,
+                imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
                 contentDescription = null,
                 tint = Color(0xFF1A73E8).copy(alpha = 0.6f),
                 modifier = Modifier.size(14.dp)
@@ -361,7 +369,7 @@ private fun EnquiryForm(
                 )
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Send, null, tint = White, modifier = Modifier.size(18.dp))
+                    Icon(Icons.AutoMirrored.Filled.Send, null, tint = White, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Send Enquiry", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = White)
                 }

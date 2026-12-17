@@ -70,7 +70,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.paging.PagingData
 import kotlinx.coroutines.flow.flowOf
 import com.google.firebase.auth.FirebaseAuth
-import com.suresh.rsr.data.model.Upload
+import com.suresh.rsr.data.model.Job
 import com.suresh.rsr.ui.admin.upload.UploadSheetContent
 import com.suresh.rsr.ui.components.EmptyStateBox
 import com.suresh.rsr.ui.components.GradientTopBar
@@ -102,7 +102,7 @@ fun AdminMainScreen(
     val isPreview = androidx.compose.ui.platform.LocalInspectionMode.current
     if (isPreview) {
         val sampleUploads = listOf(
-            Upload(
+            Job(
                 id = "1",
                 currentDate = "05 Dec 2026",
                 jobType = "Android Developer",
@@ -193,7 +193,7 @@ fun AdminMainScreen(
 fun AdminMainScreenContent(
     navController: NavController,
     isShellTab: Boolean = false,
-    jobs: androidx.paging.compose.LazyPagingItems<Upload>,
+    jobs: androidx.paging.compose.LazyPagingItems<Job>,
     isSeeding: Boolean,
     snackbarHostState: SnackbarHostState,
     listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
@@ -203,8 +203,8 @@ fun AdminMainScreenContent(
     val isDark = isSystemInDarkTheme()
 
     var showUploadSheet by rememberSaveable { mutableStateOf(false) }
-    var editUpload by remember { mutableStateOf<Upload?>(null) }
-    var kebabUpload by remember { mutableStateOf<Upload?>(null) }
+    var editUpload by remember { mutableStateOf<Job?>(null) }
+    var kebabUpload by remember { mutableStateOf<Job?>(null) }
     var uploadSheetWasOpen by remember { mutableStateOf(false) }
 
     val uploadSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -263,21 +263,19 @@ fun AdminMainScreenContent(
                     EmptyStateBox(
                         icon = Icons.Default.Work,
                         title = "No Job Posts Yet",
-                        subtitle = "Tap the + button below to post\nyour first job listing."
+                        subtitle = "Job listings posted by employers\nwill appear here."
                     )
                 }
                 else -> {
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .navigationBarsPadding(),
+                        modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding = PaddingValues(
                             start = 8.dp,
                             end = 8.dp,
                             top = 8.dp,
-                            bottom = 100.dp
+                            bottom = 0.dp
                         )
                     ) {
                         items(
@@ -440,7 +438,7 @@ private fun adminJobFirstLetter(title: String?): String {
 }
 
 @Composable
-fun AdminJobCard(upload: Upload, isDark: Boolean, onKebab: () -> Unit) {
+fun AdminJobCard(upload: Job, isDark: Boolean, onKebab: () -> Unit) {
     val textPrimary  = if (isDark) TextOnDark else TextOnLight
     val cardBg       = if (isDark) CardDark1 else White
     val dividerColor = if (isDark) DividerDark else DividerLight
@@ -581,8 +579,8 @@ fun AdminJobCard(upload: Upload, isDark: Boolean, onKebab: () -> Unit) {
 @Composable
 fun AdminMainScreenPreview() {
     RsrJobsTheme {
-        val sampleUploads = listOf(
-            Upload(
+        val sampleJobs = listOf(
+            Job(
                 id = "1",
                 currentDate = "05 Dec 2026",
                 jobType = "Android Developer",
@@ -591,7 +589,7 @@ fun AdminMainScreenPreview() {
                 count = 12,
                 createdAt = System.currentTimeMillis()
             ),
-            Upload(
+            Job(
                 id = "2",
                 currentDate = "06 Dec 2026",
                 jobType = "Flutter Developer",
@@ -601,7 +599,7 @@ fun AdminMainScreenPreview() {
                 createdAt = System.currentTimeMillis() - 3600000
             )
         )
-        val pagingData = PagingData.from(sampleUploads)
+        val pagingData = PagingData.from(sampleJobs)
         val lazyPagingItems = flowOf(pagingData).collectAsLazyPagingItems()
         val snackbarHostState = remember { SnackbarHostState() }
 

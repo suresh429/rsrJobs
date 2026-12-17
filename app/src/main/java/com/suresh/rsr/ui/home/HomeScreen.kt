@@ -28,6 +28,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.CalendarToday
@@ -75,6 +77,7 @@ import androidx.navigation.NavController
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.suresh.rsr.data.model.Upload
+import com.suresh.rsr.data.model.UserRole
 import com.suresh.rsr.ui.components.EmptyStateBox
 import com.suresh.rsr.ui.components.GradientButton
 import com.suresh.rsr.ui.components.GradientTopBar
@@ -102,12 +105,14 @@ fun HomeScreen(
     navController: NavController,
     viewModel: HomeViewModel = viewModel(),
     enquiryViewModel: ServicesViewModel = viewModel(),
-    scrollToTopTrigger: Int = 0
+    scrollToTopTrigger: Int = 0,
+    isShellTab: Boolean = false
 ) {
-    val isDark = isSystemInDarkTheme()
-    val context = LocalContext.current
-    val jobs = viewModel.jobs.collectAsLazyPagingItems()
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val isDark          = isSystemInDarkTheme()
+    val context         = LocalContext.current
+    val jobs            = viewModel.jobs.collectAsLazyPagingItems()
+    val currentUserRole by viewModel.currentUserRole.collectAsState()
+    val listState       = androidx.compose.foundation.lazy.rememberLazyListState()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -116,10 +121,6 @@ fun HomeScreen(
         if (scrollToTopTrigger > 0) listState.scrollToItem(0)
     }
 
-    // Store the full Upload object so the detail sheet shows correct data after view-count bump.
-    var selectedUpload by remember { mutableStateOf<Upload?>(null) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var showBottomSheet by remember { mutableStateOf(false) }
     var doubleBackToExitPressedOnce by remember { mutableStateOf(false) }
 
     // Enquiry sheet state
@@ -145,7 +146,8 @@ fun HomeScreen(
         com.suresh.rsr.data.JobsRefreshBus.events.collect { jobs.refresh() }
     }
 
-    BackHandler {
+    // Double-back-to-exit only when HomeScreen is the root screen, not inside a shell tab
+    BackHandler(enabled = !isShellTab) {
         if (doubleBackToExitPressedOnce) {
             android.os.Process.killProcess(android.os.Process.myPid())
         } else {
@@ -170,8 +172,21 @@ fun HomeScreen(
                 isDark = isDark,
                 showLogo = true,
                 actions = {
-                    IconButton(onClick = { navController.navigate(NavRoutes.Login.route) }) {
-                        Icon(Icons.Default.ManageAccounts, contentDescription = "Admin", tint = White)
+                    when {
+                        currentUserRole == UserRole.ADMIN -> {
+                            IconButton(onClick = {
+                                navController.navigate(NavRoutes.AdminShell.route)
+                            }) {
+                                Icon(Icons.Default.ManageAccounts, contentDescription = "Dashboard", tint = White)
+                            }
+                        }
+                        UserRole.isEmployer(currentUserRole) -> {
+                            IconButton(onClick = {
+                                navController.navigate(NavRoutes.EmployeeShell.route)
+                            }) {
+                                Icon(Icons.Default.ManageAccounts, contentDescription = "Dashboard", tint = White)
+                            }
+                        }
                     }
                 }
             )
@@ -186,10 +201,12 @@ fun HomeScreen(
                         ShimmerJobList(isDark = isDark)
                     }
                     jobs.loadState.refresh is LoadState.Error && jobs.itemCount == 0 -> {
+                        val errorMsg = (jobs.loadState.refresh as LoadState.Error)
+                            .error.message ?: "Unknown error"
                         EmptyStateBox(
                             icon = Icons.Default.Work,
                             title = "Failed to Load Jobs",
-                            subtitle = "Check your internet connection\nand pull down to refresh.",
+                            subtitle = "Pull down to retry.\n$errorMsg",
                             iconTint = Color(0xFFE53935),
                             iconBg = Color(0xFFE53935).copy(alpha = 0.1f)
                         )
@@ -205,14 +222,13 @@ fun HomeScreen(
                         LazyColumn(
                             state = listState,
                             modifier = Modifier
-                                .fillMaxSize()
-                                .navigationBarsPadding(),
+                                .fillMaxSize(),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                             contentPadding = PaddingValues(
                                 start = 8.dp,
                                 end = 8.dp,
                                 top = 8.dp,
-                                bottom = 100.dp  // clears the FAB
+                                bottom = 0.dp
                             )
                         ) {
                             items(
@@ -222,10 +238,9 @@ fun HomeScreen(
                                 val upload = jobs[index]
                                 if (upload != null) {
                                     JobCard(upload = upload, isDark = isDark, onClick = {
-                                        viewModel.incrementViewCount(upload)
-                                        // Optimistically show +1 in the detail sheet.
-                                        selectedUpload = upload.copy(count = upload.count + 1)
-                                        showBottomSheet = true
+                                        upload.id?.let { id ->
+                                            navController.navigate(NavRoutes.JobDetail.route(id))
+                                        }
                                     })
                                 }
                             }
@@ -252,24 +267,6 @@ fun HomeScreen(
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
         )
-    }
-
-    if (showBottomSheet && selectedUpload != null) {
-        ModalBottomSheet(
-            onDismissRequest = { showBottomSheet = false },
-            sheetState = sheetState,
-            containerColor = if (isDark) CardDark1 else White
-        ) {
-            JobDetailSheet(
-                upload = selectedUpload!!,
-                isDark = isDark,
-                onEnquiry = {
-                    showBottomSheet = false
-                    enquirySubject = selectedUpload?.jobType ?: ""
-                    showEnquirySheet = true
-                }
-            )
-        }
     }
 
     if (showEnquirySheet) {
@@ -311,7 +308,7 @@ private fun jobFirstLetter(title: String?): String {
 }
 
 @Composable
-fun JobCard(upload: Upload, isDark: Boolean, onClick: () -> Unit) {
+fun JobCard(upload: com.suresh.rsr.data.model.Job, isDark: Boolean, onClick: () -> Unit) {
     val textPrimary  = if (isDark) TextOnDark else TextOnLight
     val cardBg       = if (isDark) CardDark1 else White
     val dividerColor = if (isDark) DividerDark else DividerLight

@@ -6,11 +6,13 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.WriteBatch
 import com.suresh.rsr.Constants
-import com.suresh.rsr.data.model.Upload
+import com.suresh.rsr.data.JobsRefreshBus
+import com.suresh.rsr.data.model.Job
 import com.suresh.rsr.data.paging.JobsPagingSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -25,8 +27,13 @@ import kotlinx.coroutines.tasks.await
 class AdminViewModel : ViewModel() {
 
     private val firestore = FirebaseFirestore.getInstance()
+    private val auth      = FirebaseAuth.getInstance()
 
-    val jobs: Flow<PagingData<Upload>> = Pager(
+    init {
+        migrateJobStatusIfNeeded()
+    }
+
+    val jobs: Flow<PagingData<Job>> = Pager(
         config = PagingConfig(
             pageSize = 20,
             initialLoadSize = 20,   // default is pageSize×3 = 60 — locks it to one page
@@ -118,7 +125,44 @@ class AdminViewModel : ViewModel() {
         }
     }
 
-    private fun buildMockJobs(now: Long, oneHour: Long): List<Upload> {
+    // ── One-time migration ───────────────────────────────────────────────────
+    /**
+     * Sets status = "active" on every job document that has no status field.
+     * This fixes legacy Upload documents (created before the Job model was introduced)
+     * so they appear in HomeScreen's status-filtered query.
+     * Runs silently in the background; triggers JobsRefreshBus if any docs were patched.
+     */
+    private fun migrateJobStatusIfNeeded() {
+        viewModelScope.launch {
+            try {
+                val snapshot = firestore.collection(Constants.FIRESTORE_JOBS_COLLECTION).get().await()
+                val now = System.currentTimeMillis()
+                val adminUid = auth.currentUser?.uid ?: return@launch
+
+                val docsToFix = snapshot.documents.filter { it.getString("status") == null }
+                if (docsToFix.isEmpty()) return@launch
+
+                docsToFix.chunked(400).forEach { chunk ->
+                    val batch: WriteBatch = firestore.batch()
+                    chunk.forEach { doc ->
+                        val updates = mutableMapOf<String, Any>("status" to "active")
+                        if (doc.getLong("createdAt") == null || doc.getLong("createdAt") == 0L) {
+                            updates["createdAt"] = now
+                        }
+                        if (doc.getString("createdByEmployeeId") == null) {
+                            updates["createdByEmployeeId"] = adminUid
+                        }
+                        batch.update(doc.reference, updates)
+                    }
+                    batch.commit().await()
+                }
+
+                JobsRefreshBus.trigger()
+            } catch (_: Exception) { }
+        }
+    }
+
+    private fun buildMockJobs(now: Long, oneHour: Long): List<Job> {
         val jobTitles = listOf(
             "Security Guard",
             "Corporate Security Officer",
@@ -178,15 +222,16 @@ class AdminViewModel : ViewModel() {
             "06 Dec 2026", "07 Dec 2026", "08 Dec 2026", "09 Dec 2026", "10 Dec 2026"
         )
 
+        val adminUid = auth.currentUser?.uid ?: ""
         return List(50) { index ->
-            Upload(
-                currentDate = dates[index % dates.size],
-                jobType = jobTitles[index % jobTitles.size],
-                location = locations[index % locations.size],
+            Job(
+                jobType     = jobTitles[index % jobTitles.size],
+                location    = locations[index % locations.size],
                 description = descriptions[index % descriptions.size],
-                url = "",
-                count = (index * 2L),
-                createdAt = now - (index * oneHour)
+                status      = "active",
+                count       = (index * 2L),
+                createdAt   = now - (index * oneHour),
+                createdByEmployeeId = adminUid
             )
         }
     }

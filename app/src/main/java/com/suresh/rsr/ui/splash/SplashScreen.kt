@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -23,21 +25,30 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.suresh.rsr.R
 import com.suresh.rsr.ui.navigation.NavRoutes
-import kotlinx.coroutines.delay
 
-// Logo colors extracted from rsr_logo.png
 private val LogoNavy   = Color(0xFF1B3A6B)
 private val LogoOrange = Color(0xFFFF7000)
 
 @Composable
-fun SplashScreen(navController: NavController) {
+fun SplashScreen(
+    navController: NavController,
+    viewModel: SplashViewModel = viewModel()
+) {
+    val destination by viewModel.destination.collectAsState()
 
-    LaunchedEffect(Unit) {
-        delay(3000L)
-        navController.navigate(NavRoutes.UserMain.route) {
+    LaunchedEffect(destination) {
+        val dest = destination ?: return@LaunchedEffect
+        val route = when (dest) {
+            SplashDestination.AdminShell    -> NavRoutes.AdminShell.route
+            SplashDestination.EmployeeShell -> NavRoutes.EmployeeShell.route
+            SplashDestination.CandidateMain -> NavRoutes.CandidateMain.route
+            SplashDestination.UserMain      -> NavRoutes.UserMain.route
+        }
+        navController.navigate(route) {
             popUpTo(NavRoutes.Splash.route) { inclusive = true }
         }
     }
@@ -48,8 +59,7 @@ fun SplashScreen(navController: NavController) {
             .background(Color.White),
         contentAlignment = Alignment.Center
     ) {
-
-        // ── Subtle bottom navy wave ────────────────────────────────────
+        // Subtle bottom navy wave
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -57,12 +67,16 @@ fun SplashScreen(navController: NavController) {
                 .align(Alignment.BottomCenter)
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(Color.Transparent, LogoNavy.copy(alpha = 0.06f), LogoNavy.copy(alpha = 0.13f))
+                        colors = listOf(
+                            Color.Transparent,
+                            LogoNavy.copy(alpha = 0.06f),
+                            LogoNavy.copy(alpha = 0.13f)
+                        )
                     )
                 )
         )
 
-        // ── Center: logo + tagline ────────────────────────────────────
+        // Center: logo + tagline
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.padding(horizontal = 32.dp)
@@ -99,18 +113,17 @@ fun SplashScreen(navController: NavController) {
             )
         }
 
-        // ── Bottom: dot loader + version ──────────────────────────────
+        // Bottom: dot loader + version
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 44.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Animated dot row
             DotLoader(color = LogoOrange)
             Spacer(modifier = Modifier.height(14.dp))
             Text(
-                text = "v1.0",
+                text = "v4.0",
                 color = LogoNavy.copy(alpha = 0.35f),
                 fontSize = 11.sp,
                 letterSpacing = 1.sp
@@ -129,7 +142,10 @@ private fun DotLoader(color: Color) {
             Box(
                 modifier = Modifier
                     .size(7.dp)
-                    .background(color.copy(alpha = alpha), androidx.compose.foundation.shape.CircleShape)
+                    .background(
+                        color.copy(alpha = alpha),
+                        androidx.compose.foundation.shape.CircleShape
+                    )
             )
         }
     }
