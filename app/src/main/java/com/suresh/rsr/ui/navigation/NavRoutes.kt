@@ -49,16 +49,16 @@ sealed class NavRoutes(val route: String) {
     object Profile           : NavRoutes("profile")
     object ServiceEnquiries  : NavRoutes("service_enquiries")
 
-    /** Admin employee management (create / view / activate / deactivate). */
-    object AdminEmployees    : NavRoutes("admin_employees")
+    /** Admin employer management (create / view / activate / deactivate). */
+    object AdminEmployers    : NavRoutes("admin_employers")
 
-    // ── Employee ──────────────────────────────────────────────────────────
-    /** Employee bottom-nav shell: Dashboard + Jobs + Applicants + Profile. */
-    object EmployeeShell     : NavRoutes("employee_shell")
+    // ── Employer ──────────────────────────────────────────────────────────
+    /** Employer bottom-nav shell: Jobs + Enquiries + Settings. */
+    object EmployerShell     : NavRoutes("employer_shell")
 
-    /** Applicants for a specific job, or "all" to show all for this employee. */
-    object EmployeeApplicants: NavRoutes("employee_applicants/{jobId}") {
-        fun route(jobId: String = "all") = "employee_applicants/$jobId"
+    /** Applicants for a specific job, or "all" to show all for this employer. */
+    object EmployerApplicants: NavRoutes("employer_applicants/{jobId}") {
+        fun route(jobId: String = "all") = "employer_applicants/$jobId"
     }
 
     /** Schedule / update interview for an application. */

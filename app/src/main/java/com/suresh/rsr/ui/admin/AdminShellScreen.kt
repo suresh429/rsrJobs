@@ -35,7 +35,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
-import com.suresh.rsr.ui.admin.employees.AdminEmployeesScreen
+import com.suresh.rsr.ui.admin.employees.AdminEmployersScreen
 import com.suresh.rsr.ui.admin.main.AdminMainScreen
 import com.suresh.rsr.ui.admin.monitoring.AdminMonitoringScreen
 import com.suresh.rsr.ui.admin.profile.ProfileScreen
@@ -48,9 +48,9 @@ private data class AdminNavItem(
 )
 
 private val adminNavItems = listOf(
+    AdminNavItem("Dashboard", Icons.Filled.ContactMail, Icons.Outlined.ContactMail),
     AdminNavItem("Jobs",      Icons.Filled.Work,        Icons.Outlined.Work),
     AdminNavItem("Employer",  Icons.Filled.People,      Icons.Outlined.People),
-    AdminNavItem("Enquiries", Icons.Filled.ContactMail, Icons.Outlined.ContactMail),
     AdminNavItem("Settings",  Icons.Filled.Settings,    Icons.Outlined.Settings),
 )
 
@@ -126,19 +126,19 @@ fun AdminShellScreen(navController: NavController) {
                 .padding(bottom = innerPadding.calculateBottomPadding())
         ) {
             when (selectedTab) {
-                0 -> AdminMainScreen(
+                0 -> AdminMonitoringScreen(
                     navController = navController,
                     isShellTab = true,
                     scrollToTopTrigger = tab0Trigger
                 )
-                1 -> AdminEmployeesScreen(
-                    navController = navController,
-                    isShellTab = true
-                )
-                2 -> AdminMonitoringScreen(
+                1 -> AdminMainScreen(
                     navController = navController,
                     isShellTab = true,
-                    scrollToTopTrigger = tab2Trigger
+                    scrollToTopTrigger = tab1Trigger
+                )
+                2 -> AdminEmployersScreen(
+                    navController = navController,
+                    isShellTab = true
                 )
                 3 -> ProfileScreen(
                     navController = navController,

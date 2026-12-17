@@ -52,7 +52,7 @@ fun SplashScreen(
         val dest = destination ?: return@LaunchedEffect
         val route = when (dest) {
             SplashDestination.AdminShell    -> NavRoutes.AdminShell.route
-            SplashDestination.EmployeeShell -> NavRoutes.EmployeeShell.route
+            SplashDestination.EmployerShell -> NavRoutes.EmployerShell.route
             SplashDestination.CandidateMain -> NavRoutes.CandidateMain.route
             SplashDestination.UserMain      -> NavRoutes.UserMain.route
         }

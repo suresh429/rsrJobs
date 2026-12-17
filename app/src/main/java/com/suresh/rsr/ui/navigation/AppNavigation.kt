@@ -19,7 +19,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.suresh.rsr.AppLogger
 import com.suresh.rsr.ui.admin.AdminShellScreen
-import com.suresh.rsr.ui.admin.employees.AdminEmployeesScreen
+import com.suresh.rsr.ui.admin.employees.AdminEmployersScreen
 import com.suresh.rsr.ui.admin.enquiries.ServiceEnquiriesScreen
 import com.suresh.rsr.ui.admin.leads.UserLeadsScreen
 import com.suresh.rsr.ui.admin.main.AdminMainScreen
@@ -31,8 +31,8 @@ import com.suresh.rsr.ui.auth.UnifiedAuthScreen
 import com.suresh.rsr.ui.candidate.CandidateMainScreen
 import com.suresh.rsr.ui.candidate.MyApplicationsScreen
 import com.suresh.rsr.ui.components.InternetBanner
-import com.suresh.rsr.ui.employee.EmployeeApplicantsScreen
-import com.suresh.rsr.ui.employee.EmployeeShellScreen
+import com.suresh.rsr.ui.employee.EmployerApplicantsScreen
+import com.suresh.rsr.ui.employee.EmployerShellScreen
 import com.suresh.rsr.ui.employee.ScheduleInterviewScreen
 import com.suresh.rsr.ui.home.HomeScreen
 import com.suresh.rsr.ui.job.JobDetailScreen
@@ -157,17 +157,17 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
             composable(NavRoutes.ServiceEnquiries.route) {
                 ServiceEnquiriesScreen(navController = navController)
             }
-            composable(NavRoutes.AdminEmployees.route) {
-                AdminEmployeesScreen(navController = navController)
+            composable(NavRoutes.AdminEmployers.route) {
+                AdminEmployersScreen(navController = navController)
             }
 
             // ── Employee ──────────────────────────────────────────────────────
-            composable(NavRoutes.EmployeeShell.route) {
-                EmployeeShellScreen(navController = navController)
+            composable(NavRoutes.EmployerShell.route) {
+                EmployerShellScreen(navController = navController)
             }
-            composable(NavRoutes.EmployeeApplicants.route) { backStackEntry ->
+            composable(NavRoutes.EmployerApplicants.route) { backStackEntry ->
                 val jobId = backStackEntry.arguments?.getString("jobId") ?: "all"
-                EmployeeApplicantsScreen(navController = navController, jobId = jobId)
+                EmployerApplicantsScreen(navController = navController, jobId = jobId)
             }
             composable(NavRoutes.ScheduleInterview.route) { backStackEntry ->
                 val applicationId = backStackEntry.arguments?.getString("applicationId") ?: ""

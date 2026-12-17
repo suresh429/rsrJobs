@@ -183,7 +183,7 @@ fun HomeScreen(
                         }
                         UserRole.isEmployer(currentUserRole) -> {
                             IconButton(onClick = {
-                                navController.navigate(NavRoutes.EmployeeShell.route)
+                                navController.navigate(NavRoutes.EmployerShell.route)
                             }) {
                                 Icon(Icons.Default.ManageAccounts, contentDescription = "Dashboard", tint = White)
                             }
@@ -435,7 +435,7 @@ fun JobCard(upload: com.suresh.rsr.data.model.Job, isDark: Boolean, onClick: () 
                         .background(accentBrush)
                         .padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
-                    Text("View Details", fontSize = 11.sp, color = White, fontWeight = FontWeight.SemiBold)
+                    Text("View & Apply", fontSize = 11.sp, color = White, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.width(3.dp))
                     Icon(Icons.Default.ArrowForward, null, tint = White, modifier = Modifier.size(11.dp))
                 }

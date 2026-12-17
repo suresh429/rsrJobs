@@ -214,7 +214,7 @@ fun AdminMainScreenContent(
             .background(AppGradients.backgroundBrush(isDark))
     ) {
         GradientTopBar(
-            title = "Admin Portal",
+            title = "Jobs",
             isDark = isDark,
             showLogo = true,
             actions = {
