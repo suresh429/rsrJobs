@@ -21,7 +21,6 @@ class UploadViewModel : ViewModel() {
     private val _isUploading = MutableStateFlow(false)
     val isUploading: StateFlow<Boolean> = _isUploading.asStateFlow()
 
-    // Kept for UI compatibility (progress bar in UploadScreen); always reports 100 instantly.
     private val _uploadProgress = MutableStateFlow(0)
     val uploadProgress: StateFlow<Int> = _uploadProgress.asStateFlow()
 
@@ -31,9 +30,9 @@ class UploadViewModel : ViewModel() {
     private val _uploadError = MutableStateFlow<String?>(null)
     val uploadError: StateFlow<String?> = _uploadError.asStateFlow()
 
-    private val firestore = FirebaseFirestore.getInstance()
-    private val auth      = FirebaseAuth.getInstance()
-    private val jobsCollection = firestore.collection(Constants.FIRESTORE_JOBS_COLLECTION)
+    private val firestore       = FirebaseFirestore.getInstance()
+    private val auth            = FirebaseAuth.getInstance()
+    private val jobsCollection  = firestore.collection(Constants.FIRESTORE_JOBS_COLLECTION)
 
     private suspend fun fetchEmployeeName(uid: String): String {
         return try {
@@ -44,60 +43,41 @@ class UploadViewModel : ViewModel() {
     }
 
     fun uploadJob(
-        jobType: String,
+        jobTitle: String,
         location: String,
         description: String,
-        jobCategory: String = "",
-        companyName: String = "",
-        employmentType: String = "",
-        salaryMin: Long? = null,
-        salaryMax: Long? = null,
-        qualification: String = "",
-        experience: String = "",
-        skills: List<String> = emptyList(),
-        vacancies: Int = 1,
-        interviewDate: Long? = null,
-        interviewTime: String = "",
-        interviewAddress: String = "",
-        applicationDeadline: Long? = null
+        salary: Long,
+        vacancies: Int,
+        interviewDate: Long
     ) {
-        _isUploading.value = true
-        _uploadError.value = null
+        _isUploading.value  = true
+        _uploadError.value  = null
         _uploadProgress.value = 0
 
         viewModelScope.launch {
             try {
-                val uid = auth.currentUser?.uid
+                val uid          = auth.currentUser?.uid
                 val employeeName = if (uid != null) fetchEmployeeName(uid) else ""
                 val formattedDate = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
                     .format(Calendar.getInstance().time)
 
                 val newDoc = jobsCollection.document()
                 val job = Job(
-                    id              = newDoc.id,
-                    currentDate     = formattedDate,
-                    jobType         = jobType,
-                    jobTitle        = jobType,
-                    location        = location.ifBlank { null },
-                    description     = description,
-                    url             = "",
-                    count           = 0L,
-                    createdAt       = System.currentTimeMillis(),
-                    updatedAt       = System.currentTimeMillis(),
-                    jobCategory     = jobCategory.ifBlank { null },
-                    companyName     = companyName.ifBlank { null },
-                    employmentType  = employmentType.ifBlank { null },
-                    salaryMin       = salaryMin,
-                    salaryMax       = salaryMax,
-                    qualification   = qualification.ifBlank { null },
-                    experience      = experience.ifBlank { null },
-                    skills          = skills,
-                    vacancies       = vacancies,
-                    interviewDate   = interviewDate,
-                    interviewTime   = interviewTime.ifBlank { null },
-                    interviewAddress = interviewAddress.ifBlank { null },
-                    applicationDeadline = applicationDeadline,
-                    status          = "active",
+                    id                    = newDoc.id,
+                    currentDate           = formattedDate,
+                    jobType               = jobTitle,
+                    jobTitle              = jobTitle,
+                    location              = location.ifBlank { null },
+                    description           = description,
+                    url                   = "",
+                    count                 = 0L,
+                    createdAt             = System.currentTimeMillis(),
+                    updatedAt             = System.currentTimeMillis(),
+                    salaryMin             = salary,
+                    salaryMax             = null,
+                    vacancies             = vacancies,
+                    interviewDate         = interviewDate,
+                    status                = "active",
                     createdByEmployeeId   = uid,
                     createdByEmployeeName = employeeName.ifBlank { null }
                 )
@@ -119,58 +99,39 @@ class UploadViewModel : ViewModel() {
 
     fun updateJob(
         upload: Job,
-        jobType: String,
+        jobTitle: String,
         location: String,
         description: String,
-        jobCategory: String = "",
-        companyName: String = "",
-        employmentType: String = "",
-        salaryMin: Long? = null,
-        salaryMax: Long? = null,
-        qualification: String = "",
-        experience: String = "",
-        skills: List<String> = emptyList(),
-        vacancies: Int = 1,
-        interviewDate: Long? = null,
-        interviewTime: String = "",
-        interviewAddress: String = "",
-        applicationDeadline: Long? = null
+        salary: Long,
+        vacancies: Int,
+        interviewDate: Long
     ) {
         _isUploading.value = true
         _uploadError.value = null
+
         viewModelScope.launch {
             try {
                 val id = upload.id ?: return@launch
-                // Merge: preserve immutable fields (createdAt, createdBy*, count) from existing doc
                 val existing = try {
                     jobsCollection.document(id).get().await().toObject(Job::class.java)
                 } catch (_: Exception) { null }
 
                 val job = Job(
-                    id              = id,
-                    currentDate     = existing?.currentDate ?: upload.currentDate,
-                    jobType         = jobType,
-                    jobTitle        = jobType,
-                    location        = location.ifBlank { null },
-                    description     = description,
-                    url             = existing?.url ?: upload.url ?: "",
-                    count           = existing?.count ?: upload.count,
-                    createdAt       = existing?.createdAt ?: upload.createdAt ?: 0L,
-                    updatedAt       = System.currentTimeMillis(),
-                    jobCategory     = jobCategory.ifBlank { null },
-                    companyName     = companyName.ifBlank { null },
-                    employmentType  = employmentType.ifBlank { null },
-                    salaryMin       = salaryMin,
-                    salaryMax       = salaryMax,
-                    qualification   = qualification.ifBlank { null },
-                    experience      = experience.ifBlank { null },
-                    skills          = skills,
-                    vacancies       = vacancies,
-                    interviewDate   = interviewDate,
-                    interviewTime   = interviewTime.ifBlank { null },
-                    interviewAddress = interviewAddress.ifBlank { null },
-                    applicationDeadline = applicationDeadline,
-                    status          = existing?.status ?: "active",
+                    id                    = id,
+                    currentDate           = existing?.currentDate ?: upload.currentDate,
+                    jobType               = jobTitle,
+                    jobTitle              = jobTitle,
+                    location              = location.ifBlank { null },
+                    description           = description,
+                    url                   = existing?.url ?: upload.url ?: "",
+                    count                 = existing?.count ?: upload.count,
+                    createdAt             = existing?.createdAt ?: upload.createdAt ?: 0L,
+                    updatedAt             = System.currentTimeMillis(),
+                    salaryMin             = salary,
+                    salaryMax             = null,
+                    vacancies             = vacancies,
+                    interviewDate         = interviewDate,
+                    status                = existing?.status ?: "active",
                     createdByEmployeeId   = existing?.createdByEmployeeId,
                     createdByEmployeeName = existing?.createdByEmployeeName,
                     totalApplications     = existing?.totalApplications ?: 0L,
@@ -182,6 +143,7 @@ class UploadViewModel : ViewModel() {
                 jobsCollection.document(id).set(job).await()
                 _uploadSuccess.value = true
                 JobsRefreshBus.trigger()
+
             } catch (e: Exception) {
                 _uploadError.value = e.message ?: "Update failed"
             } finally {
@@ -190,11 +152,6 @@ class UploadViewModel : ViewModel() {
         }
     }
 
-    fun clearError() {
-        _uploadError.value = null
-    }
-
-    fun resetSuccess() {
-        _uploadSuccess.value = false
-    }
+    fun clearError()   { _uploadError.value   = null  }
+    fun resetSuccess() { _uploadSuccess.value = false }
 }

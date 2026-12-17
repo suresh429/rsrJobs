@@ -36,8 +36,8 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import com.suresh.rsr.ui.admin.employees.AdminEmployeesScreen
-import com.suresh.rsr.ui.admin.enquiries.ServiceEnquiriesScreen
 import com.suresh.rsr.ui.admin.main.AdminMainScreen
+import com.suresh.rsr.ui.admin.monitoring.AdminMonitoringScreen
 import com.suresh.rsr.ui.admin.profile.ProfileScreen
 import com.suresh.rsr.ui.theme.RsrJobsTheme
 
@@ -49,7 +49,7 @@ private data class AdminNavItem(
 
 private val adminNavItems = listOf(
     AdminNavItem("Jobs",      Icons.Filled.Work,        Icons.Outlined.Work),
-    AdminNavItem("Employees", Icons.Filled.People,      Icons.Outlined.People),
+    AdminNavItem("Employer",  Icons.Filled.People,      Icons.Outlined.People),
     AdminNavItem("Enquiries", Icons.Filled.ContactMail, Icons.Outlined.ContactMail),
     AdminNavItem("Settings",  Icons.Filled.Settings,    Icons.Outlined.Settings),
 )
@@ -135,7 +135,7 @@ fun AdminShellScreen(navController: NavController) {
                     navController = navController,
                     isShellTab = true
                 )
-                2 -> ServiceEnquiriesScreen(
+                2 -> AdminMonitoringScreen(
                     navController = navController,
                     isShellTab = true,
                     scrollToTopTrigger = tab2Trigger

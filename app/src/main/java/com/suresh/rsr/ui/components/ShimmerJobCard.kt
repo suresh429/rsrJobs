@@ -182,7 +182,7 @@ fun ShimmerJobList(isDark: Boolean) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 90.dp),
+        contentPadding = PaddingValues(12.dp),
         userScrollEnabled = false
     ) {
         items(5) {

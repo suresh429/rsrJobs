@@ -104,10 +104,7 @@ fun UserLeadsScreen(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize().navigationBarsPadding(),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = PaddingValues(
-                            horizontal = 16.dp,
-                            vertical = 8.dp
-                        )
+                        contentPadding = PaddingValues(12.dp)
                     ) {
                         items(leads) { lead ->
                             LeadCard(lead = lead, isDark = isDark, onClick = { selectedLead = lead })

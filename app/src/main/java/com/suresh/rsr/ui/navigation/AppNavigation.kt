@@ -7,6 +7,7 @@ import android.net.NetworkRequest
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -16,6 +17,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.suresh.rsr.AppLogger
 import com.suresh.rsr.ui.admin.AdminShellScreen
 import com.suresh.rsr.ui.admin.employees.AdminEmployeesScreen
 import com.suresh.rsr.ui.admin.enquiries.ServiceEnquiriesScreen
@@ -60,6 +62,15 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
 
         cm.registerNetworkCallback(request, callback)
         awaitDispose { cm.unregisterNetworkCallback(callback) }
+    }
+
+    // Log every destination change for real-device tracing
+    DisposableEffect(navController) {
+        val listener = androidx.navigation.NavController.OnDestinationChangedListener { _, dest, args ->
+            AppLogger.nav("→ ${dest.route}  args=$args")
+        }
+        navController.addOnDestinationChangedListener(listener)
+        onDispose { navController.removeOnDestinationChangedListener(listener) }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.CurrencyRupee
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocationOn
@@ -71,7 +72,6 @@ import androidx.paging.PagingData
 import kotlinx.coroutines.flow.flowOf
 import com.google.firebase.auth.FirebaseAuth
 import com.suresh.rsr.data.model.Job
-import com.suresh.rsr.ui.admin.upload.UploadSheetContent
 import com.suresh.rsr.ui.components.EmptyStateBox
 import com.suresh.rsr.ui.components.GradientTopBar
 import com.suresh.rsr.ui.components.PaginationFooter
@@ -184,7 +184,8 @@ fun AdminMainScreen(
         snackbarHostState = snackbarHostState,
         listState = listState,
         onSeedMockData = { vm.seedMockData() },
-        onDeleteJob = { id -> vm.deleteJob(id) }
+        onDeleteJob = { id -> vm.deleteJob(id) },
+        onCardClick = { id -> navController.navigate(NavRoutes.JobDetail.route(id)) }
     )
 }
 
@@ -198,27 +199,14 @@ fun AdminMainScreenContent(
     snackbarHostState: SnackbarHostState,
     listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
     onSeedMockData: () -> Unit,
-    onDeleteJob: (String) -> Unit
+    onDeleteJob: (String) -> Unit,
+    onCardClick: (String) -> Unit = {}
 ) {
     val isDark = isSystemInDarkTheme()
 
-    var showUploadSheet by rememberSaveable { mutableStateOf(false) }
-    var editUpload by remember { mutableStateOf<Job?>(null) }
     var kebabUpload by remember { mutableStateOf<Job?>(null) }
-    var uploadSheetWasOpen by remember { mutableStateOf(false) }
 
-    val uploadSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val kebabSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    // Refresh the paged list whenever the upload/edit sheet is closed after being open.
-    LaunchedEffect(showUploadSheet) {
-        if (showUploadSheet) {
-            uploadSheetWasOpen = true
-        } else if (uploadSheetWasOpen) {
-            uploadSheetWasOpen = false
-            jobs.refresh()
-        }
-    }
 
     Column(
         modifier = Modifier
@@ -271,12 +259,7 @@ fun AdminMainScreenContent(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = PaddingValues(
-                            start = 8.dp,
-                            end = 8.dp,
-                            top = 8.dp,
-                            bottom = 0.dp
-                        )
+                        contentPadding = PaddingValues(12.dp)
                     ) {
                         items(
                             count = jobs.itemCount,
@@ -287,7 +270,8 @@ fun AdminMainScreenContent(
                                 AdminJobCard(
                                     upload = upload,
                                     isDark = isDark,
-                                    onKebab = { kebabUpload = upload }
+                                    onKebab = { kebabUpload = upload },
+                                    onClick = { upload.id?.let { onCardClick(it) } }
                                 )
                             }
                         }
@@ -313,20 +297,7 @@ fun AdminMainScreenContent(
         }
     }
 
-    if (showUploadSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showUploadSheet = false },
-            sheetState = uploadSheetState,
-            containerColor = if (isDark) CardDark1 else White
-        ) {
-            UploadSheetContent(
-                onDismiss = { showUploadSheet = false; editUpload = null },
-                editUpload = editUpload
-            )
-        }
-    }
-
-    // Kebab action sheet
+    // Kebab action sheet — Admin can Delete only (no Edit permission)
     if (kebabUpload != null) {
         ModalBottomSheet(
             onDismissRequest = { kebabUpload = null },
@@ -335,11 +306,6 @@ fun AdminMainScreenContent(
         ) {
             KebabSheetContent(
                 isDark = isDark,
-                onEdit = {
-                    editUpload = kebabUpload
-                    kebabUpload = null
-                    showUploadSheet = true
-                },
                 onDelete = {
                     kebabUpload?.id?.let { id -> onDeleteJob(id) }
                     kebabUpload = null
@@ -349,47 +315,15 @@ fun AdminMainScreenContent(
     }
 }
 
+/** Admin kebab sheet — Delete only. Admin cannot edit job content. */
 @Composable
-private fun KebabSheetContent(isDark: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
-    val dividerColor = if (isDark) DividerDark else DividerLight
-    val textPrimary  = if (isDark) TextOnDark else TextOnLight
-
+private fun KebabSheetContent(isDark: Boolean, onDelete: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(bottom = 16.dp)
     ) {
-        // Edit row
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onEdit() }
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (isDark) ElectricBlue.copy(alpha = 0.15f) else RichNavy.copy(alpha = 0.08f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Default.Edit, contentDescription = null,
-                    tint = if (isDark) ElectricBlue else RichNavy,
-                    modifier = Modifier.size(18.dp))
-            }
-            Spacer(Modifier.width(16.dp))
-            Column {
-                Text("Edit Post", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = textPrimary)
-                Text("Update job title or description", fontSize = 12.sp, color = TextSub)
-            }
-        }
-
-        // Divider
-        Box(modifier = Modifier.fillMaxWidth().height(0.8.dp).padding(horizontal = 24.dp).background(dividerColor))
-
-        // Delete row
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -410,8 +344,8 @@ private fun KebabSheetContent(isDark: Boolean, onEdit: () -> Unit, onDelete: () 
             }
             Spacer(Modifier.width(16.dp))
             Column {
-                Text("Delete Post", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = com.suresh.rsr.ui.theme.Red500)
-                Text("This action cannot be undone", fontSize = 12.sp, color = TextSub)
+                Text("Delete Job Post", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = com.suresh.rsr.ui.theme.Red500)
+                Text("Permanently remove this job listing", fontSize = 12.sp, color = TextSub)
             }
         }
     }
@@ -438,7 +372,7 @@ private fun adminJobFirstLetter(title: String?): String {
 }
 
 @Composable
-fun AdminJobCard(upload: Job, isDark: Boolean, onKebab: () -> Unit) {
+fun AdminJobCard(upload: Job, isDark: Boolean, onKebab: () -> Unit, onClick: () -> Unit = {}) {
     val textPrimary  = if (isDark) TextOnDark else TextOnLight
     val cardBg       = if (isDark) CardDark1 else White
     val dividerColor = if (isDark) DividerDark else DividerLight
@@ -454,6 +388,7 @@ fun AdminJobCard(upload: Job, isDark: Boolean, onKebab: () -> Unit) {
             .shadow(3.dp, RoundedCornerShape(14.dp))
             .clip(RoundedCornerShape(14.dp))
             .background(cardBg)
+            .clickable { onClick() }
     ) {
         // Top accent line
         Box(
@@ -497,10 +432,12 @@ fun AdminJobCard(upload: Job, isDark: Boolean, onKebab: () -> Unit) {
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(3.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Work, null, tint = metaColor, modifier = Modifier.size(11.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("RSR Consultancy", fontSize = 12.sp, color = metaColor)
+                    upload.salaryDisplay()?.let { sal ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.CurrencyRupee, null, tint = metaColor, modifier = Modifier.size(11.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(sal, fontSize = 12.sp, color = metaColor)
+                        }
                     }
                     Spacer(Modifier.height(2.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {

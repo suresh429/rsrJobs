@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.CurrencyRupee
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.RemoveRedEye
@@ -224,12 +225,7 @@ fun HomeScreen(
                             modifier = Modifier
                                 .fillMaxSize(),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(
-                                start = 8.dp,
-                                end = 8.dp,
-                                top = 8.dp,
-                                bottom = 0.dp
-                            )
+                            contentPadding = PaddingValues(12.dp)
                         ) {
                             items(
                                 count = jobs.itemCount,
@@ -368,10 +364,12 @@ fun JobCard(upload: com.suresh.rsr.data.model.Job, isDark: Boolean, onClick: () 
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(3.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Work, null, tint = metaColor, modifier = Modifier.size(11.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("RSR Consultancy", fontSize = 12.sp, color = metaColor)
+                    upload.salaryDisplay()?.let { sal ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.CurrencyRupee, null, tint = metaColor, modifier = Modifier.size(11.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(sal, fontSize = 12.sp, color = metaColor)
+                        }
                     }
                     Spacer(Modifier.height(2.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
