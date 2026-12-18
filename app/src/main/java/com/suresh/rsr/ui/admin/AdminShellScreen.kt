@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContactMail
+import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material.icons.outlined.ContactMail
+import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Work
@@ -22,6 +24,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -35,7 +38,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
+import com.google.firebase.auth.FirebaseAuth
+import com.suresh.rsr.ui.navigation.NavRoutes
 import com.suresh.rsr.ui.admin.employees.AdminEmployersScreen
+import com.suresh.rsr.ui.admin.enquiries.ServiceEnquiriesScreen
 import com.suresh.rsr.ui.admin.main.AdminMainScreen
 import com.suresh.rsr.ui.admin.monitoring.AdminMonitoringScreen
 import com.suresh.rsr.ui.admin.profile.ProfileScreen
@@ -50,6 +56,7 @@ private data class AdminNavItem(
 private val adminNavItems = listOf(
     AdminNavItem("Dashboard", Icons.Filled.ContactMail, Icons.Outlined.ContactMail),
     AdminNavItem("Employer",  Icons.Filled.People,      Icons.Outlined.People),
+    AdminNavItem("Enquiries", Icons.Filled.Inbox,       Icons.Outlined.Inbox),
     AdminNavItem("Jobs",      Icons.Filled.Work,        Icons.Outlined.Work),
     AdminNavItem("Settings",  Icons.Filled.Settings,    Icons.Outlined.Settings),
 )
@@ -63,6 +70,22 @@ fun AdminShellScreen(navController: NavController) {
     var tab1Trigger by rememberSaveable { mutableIntStateOf(0) }
     var tab2Trigger by rememberSaveable { mutableIntStateOf(0) }
     var tab3Trigger by rememberSaveable { mutableIntStateOf(0) }
+    var tab4Trigger by rememberSaveable { mutableIntStateOf(0) }
+
+    // Navigate to login when a ViewModel signs the admin out (e.g. PERMISSION_DENIED
+    // because users/{uid} role doc was deleted while the app was open).
+    DisposableEffect(Unit) {
+        val auth = FirebaseAuth.getInstance()
+        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+            if (firebaseAuth.currentUser == null) {
+                navController.navigate(NavRoutes.UserMain.route) {
+                    popUpTo(0) { inclusive = true }
+                }
+            }
+        }
+        auth.addAuthStateListener(listener)
+        onDispose { auth.removeAuthStateListener(listener) }
+    }
 
     LaunchedEffect(selectedTab) {
         when (selectedTab) {
@@ -70,6 +93,7 @@ fun AdminShellScreen(navController: NavController) {
             1 -> tab1Trigger++
             2 -> tab2Trigger++
             3 -> tab3Trigger++
+            4 -> tab4Trigger++
         }
     }
 
@@ -136,15 +160,20 @@ fun AdminShellScreen(navController: NavController) {
                     navController = navController,
                     isShellTab = true
                 )
-                2 -> AdminMainScreen(
+                2 -> ServiceEnquiriesScreen(
                     navController = navController,
                     isShellTab = true,
                     scrollToTopTrigger = tab2Trigger
                 )
-                3 -> ProfileScreen(
+                3 -> AdminMainScreen(
                     navController = navController,
                     isShellTab = true,
                     scrollToTopTrigger = tab3Trigger
+                )
+                4 -> ProfileScreen(
+                    navController = navController,
+                    isShellTab = true,
+                    scrollToTopTrigger = tab4Trigger
                 )
             }
         }

@@ -5,6 +5,7 @@ import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.Source
 import com.suresh.rsr.data.model.Job
 import kotlinx.coroutines.tasks.await
 
@@ -34,7 +35,11 @@ class JobsPagingSource(
                 query.startAfter(params.key!!).limit(params.loadSize.toLong())
             }
 
-            val snapshot = pageQuery.get().await()
+            val snapshot = try {
+                pageQuery.get(Source.SERVER).await()
+            } catch (offline: Exception) {
+                pageQuery.get(Source.CACHE).await()
+            }
             val jobs = snapshot.documents.mapNotNull { it.toObject(Job::class.java) }
 
             Log.d(TAG, "load: success — fetched ${jobs.size} jobs (docsReturned=${snapshot.documents.size})")

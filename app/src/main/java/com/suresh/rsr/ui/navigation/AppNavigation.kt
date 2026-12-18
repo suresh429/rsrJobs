@@ -45,10 +45,16 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
 
     val isOnline by produceState(initialValue = true) {
         val cm = context.getSystemService(ConnectivityManager::class.java)
-        value = cm.activeNetwork?.let { net ->
-            cm.getNetworkCapabilities(net)
-                ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-        } ?: false
+
+        fun hasValidatedNetwork(): Boolean =
+            cm.activeNetwork?.let { net ->
+                cm.getNetworkCapabilities(net)?.let { caps ->
+                    caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                }
+            } ?: false
+
+        value = hasValidatedNetwork()
 
         val request = NetworkRequest.Builder()
             .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -56,8 +62,12 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
             .build()
 
         val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) { value = true  }
-            override fun onLost(network: Network)      { value = false }
+            override fun onAvailable(network: Network) { value = true }
+            override fun onLost(network: Network) {
+                // Only mark offline if no other validated network is still available.
+                // onLost fires for one network even when another (e.g. mobile data) is active.
+                if (!hasValidatedNetwork()) value = false
+            }
         }
 
         cm.registerNetworkCallback(request, callback)

@@ -4,8 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.DocumentSnapshot
 import com.suresh.rsr.Constants
 import com.suresh.rsr.data.model.UserRole
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +35,26 @@ class LoginViewModel : ViewModel() {
         }
     }
 
+    private suspend fun getDocumentWithRetry(
+        collection: String,
+        docId: String,
+        maxAttempts: Int = 3
+    ): DocumentSnapshot {
+        var lastException: Exception? = null
+        repeat(maxAttempts) { attempt ->
+            try {
+                return db.collection(collection).document(docId).get().await()
+            } catch (e: Exception) {
+                lastException = e
+                val isOffline = e.message?.contains("offline", ignoreCase = true) == true ||
+                        e.message?.contains("UNAVAILABLE", ignoreCase = true) == true
+                if (!isOffline || attempt == maxAttempts - 1) throw e
+                delay(600L * (attempt + 1))
+            }
+        }
+        throw lastException!!
+    }
+
     fun login(email: String, password: String) {
         if (email.isBlank()) { _loginError.value = "Enter email address!"; return }
         if (password.isBlank()) { _loginError.value = "Enter password!"; return }
@@ -46,8 +68,7 @@ class LoginViewModel : ViewModel() {
                 val uid = auth.currentUser?.uid ?: return@launch
 
                 // Ensure admin role document exists for first-time sign-in after the update.
-                val userDoc = db.collection(Constants.FIRESTORE_USERS_COLLECTION)
-                    .document(uid).get().await()
+                val userDoc = getDocumentWithRetry(Constants.FIRESTORE_USERS_COLLECTION, uid)
 
                 if (!userDoc.exists()) {
                     // This must be the original admin (pre-role-system). Write full admin profile.

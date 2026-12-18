@@ -4,15 +4,27 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import com.suresh.rsr.Constants
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
+data class UserProfileData(
+    val name: String = "",
+    val email: String = "",
+    val phone: String = "",
+    val role: String = "",
+    val employeeId: String = "",
+    val status: String = "active"
+)
+
 class ProfileViewModel : ViewModel() {
 
     private val auth = FirebaseAuth.getInstance()
+    private val db   = FirebaseFirestore.getInstance()
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
@@ -23,6 +35,9 @@ class ProfileViewModel : ViewModel() {
     private val _isSignedOut = MutableStateFlow(false)
     val isSignedOut: StateFlow<Boolean> = _isSignedOut.asStateFlow()
 
+    private val _profile = MutableStateFlow(UserProfileData())
+    val profile: StateFlow<UserProfileData> = _profile.asStateFlow()
+
     private val authStateListener = FirebaseAuth.AuthStateListener { firebaseAuth ->
         if (firebaseAuth.currentUser == null) {
             _isSignedOut.value = true
@@ -31,6 +46,42 @@ class ProfileViewModel : ViewModel() {
 
     init {
         auth.addAuthStateListener(authStateListener)
+        loadProfile()
+    }
+
+    private fun loadProfile() {
+        val uid = auth.currentUser?.uid ?: return
+        viewModelScope.launch {
+            try {
+                val userDoc = db.collection(Constants.FIRESTORE_USERS_COLLECTION).document(uid).get().await()
+                val role = userDoc.getString("role") ?: ""
+                val name = userDoc.getString("name") ?: auth.currentUser?.displayName ?: ""
+                val email = userDoc.getString("email") ?: auth.currentUser?.email ?: ""
+                val phone = userDoc.getString("phone") ?: ""
+                val employeeId = userDoc.getString("employeeId") ?: ""
+
+                // For employer, also pull status from employees collection
+                val status = if (role == "employer" || role == "employee") {
+                    val empDoc = db.collection(Constants.FIRESTORE_EMPLOYEES_COLLECTION).document(uid).get().await()
+                    empDoc.getString("status") ?: "active"
+                } else "active"
+
+                _profile.value = UserProfileData(
+                    name = name,
+                    email = email,
+                    phone = phone,
+                    role = role,
+                    employeeId = employeeId,
+                    status = status
+                )
+            } catch (_: Exception) {
+                // Fall back to auth email only
+                _profile.value = UserProfileData(
+                    email = auth.currentUser?.email ?: "",
+                    role = ""
+                )
+            }
+        }
     }
 
     override fun onCleared() {
