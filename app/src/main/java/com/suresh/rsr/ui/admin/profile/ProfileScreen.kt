@@ -181,7 +181,7 @@ fun ProfileScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Image(
-                            painter = painterResource(id = R.drawable.logo),
+                            painter = painterResource(id = R.drawable.rsr_logo),
                             contentDescription = "RSR Logo",
                             modifier = Modifier
                                 .size(56.dp)

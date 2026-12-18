@@ -129,7 +129,8 @@ fun AdminShellScreen(navController: NavController) {
                 0 -> AdminMonitoringScreen(
                     navController = navController,
                     isShellTab = true,
-                    scrollToTopTrigger = tab0Trigger
+                    scrollToTopTrigger = tab0Trigger,
+                    onViewAllEmployers = { selectedTab = 2 }
                 )
                 1 -> AdminMainScreen(
                     navController = navController,
