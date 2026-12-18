@@ -110,7 +110,7 @@ fun ProfileScreen(
 
     LaunchedEffect(isSignedOut) {
         if (isSignedOut) {
-            navController.navigate(NavRoutes.Login.route) {
+            navController.navigate(NavRoutes.UserMain.route) {
                 popUpTo(0) { inclusive = true }
             }
         }
@@ -148,6 +148,7 @@ fun ProfileScreen(
         GradientTopBar(
             title = "Settings",
             isDark = isDark,
+            showLogo = true,
             onBackClick = if (isShellTab) null else ({ navController.popBackStack() })
         )
 
@@ -180,7 +181,7 @@ fun ProfileScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Image(
-                            painter = painterResource(id = R.drawable.logo),
+                            painter = painterResource(id = R.drawable.rsr_logo),
                             contentDescription = "RSR Logo",
                             modifier = Modifier
                                 .size(56.dp)

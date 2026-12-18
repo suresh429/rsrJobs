@@ -25,18 +25,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.automirrored.filled.Login
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Star
+import com.google.firebase.auth.FirebaseAuth
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -101,14 +104,7 @@ fun AboutScreen(navController: NavController? = null, scrollToTopTrigger: Int = 
             .background(AppGradients.backgroundBrush(isDark))
     ) {
         GradientTopBar(
-            title = "About Us", isDark = isDark, showLogo = true,
-            actions = {
-                if (navController != null) {
-                    IconButton(onClick = { navController.navigate(NavRoutes.Login.route) }) {
-                        Icon(Icons.Default.ManageAccounts, contentDescription = "Admin", tint = White)
-                    }
-                }
-            }
+            title = "About Us", isDark = isDark, showLogo = true
         )
 
         Column(

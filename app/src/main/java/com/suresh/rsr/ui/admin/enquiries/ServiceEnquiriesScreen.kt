@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -130,12 +129,9 @@ fun ServiceEnquiriesScreen(
                     LazyColumn(
                         state = listState,
                         modifier = Modifier
-                            .fillMaxSize()
-                            .navigationBarsPadding(),
+                            .fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
-                        contentPadding = PaddingValues(
-                            start = 12.dp, end = 12.dp, top = 10.dp, bottom = 100.dp
-                        )
+                        contentPadding = PaddingValues(12.dp)
                     ) {
                         items(grouped.entries.toList(), key = { it.key }) { (subject, users) ->
                             ServiceGroupCard(
