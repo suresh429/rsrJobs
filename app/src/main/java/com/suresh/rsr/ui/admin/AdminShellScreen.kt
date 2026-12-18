@@ -49,8 +49,8 @@ private data class AdminNavItem(
 
 private val adminNavItems = listOf(
     AdminNavItem("Dashboard", Icons.Filled.ContactMail, Icons.Outlined.ContactMail),
-    AdminNavItem("Jobs",      Icons.Filled.Work,        Icons.Outlined.Work),
     AdminNavItem("Employer",  Icons.Filled.People,      Icons.Outlined.People),
+    AdminNavItem("Jobs",      Icons.Filled.Work,        Icons.Outlined.Work),
     AdminNavItem("Settings",  Icons.Filled.Settings,    Icons.Outlined.Settings),
 )
 
@@ -130,16 +130,16 @@ fun AdminShellScreen(navController: NavController) {
                     navController = navController,
                     isShellTab = true,
                     scrollToTopTrigger = tab0Trigger,
-                    onViewAllEmployers = { selectedTab = 2 }
+                    onViewAllEmployers = { selectedTab = 1 }
                 )
-                1 -> AdminMainScreen(
-                    navController = navController,
-                    isShellTab = true,
-                    scrollToTopTrigger = tab1Trigger
-                )
-                2 -> AdminEmployersScreen(
+                1 -> AdminEmployersScreen(
                     navController = navController,
                     isShellTab = true
+                )
+                2 -> AdminMainScreen(
+                    navController = navController,
+                    isShellTab = true,
+                    scrollToTopTrigger = tab2Trigger
                 )
                 3 -> ProfileScreen(
                     navController = navController,

@@ -2,52 +2,34 @@
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
 
-# ── Kotlin ────────────────────────────────────────────────────────────────────
--keep class kotlin.** { *; }
+# ── Kotlin metadata (needed for reflection) ───────────────────────────────────
 -keep class kotlin.Metadata { *; }
--dontwarn kotlin.**
 -keepclassmembers class **$WhenMappings { <fields>; }
--keepclassmembers class kotlin.Lazy { <fields>; }
+-dontwarn kotlin.**
 
-# ── Firebase Firestore POJO data classes ─────────────────────────────────────
-# Fields must not be renamed — Firestore maps document fields by name
--keep class com.suresh.rsr.data.model.** { *; }
+# ── Firestore POJO field names ────────────────────────────────────────────────
+# Firestore deserializes by field name — keep fields but allow class/method obfuscation
+-keepclassmembers class com.suresh.rsr.data.model.** { <fields>; }
+# Keep @DocumentId annotated fields
+-keepclassmembers class * {
+    @com.google.firebase.firestore.DocumentId <fields>;
+}
 
-# ── Firebase ──────────────────────────────────────────────────────────────────
--keep class com.google.firebase.** { *; }
--keep class com.google.android.gms.** { *; }
+# ── App entry points (Activity, Service, BroadcastReceiver) ───────────────────
+# Android framework instantiates these by name via AndroidManifest
+-keep class com.suresh.rsr.MainActivity { *; }
+-keep class com.suresh.rsr.RsrMessagingService { *; }
+-keep class com.suresh.rsr.receiver.ConnectivityReceiver { *; }
+-keep class com.suresh.rsr.singleton.AppController { *; }
+
+# ── Suppress warnings for libs that bundle their own rules ────────────────────
 -dontwarn com.google.firebase.**
 -dontwarn com.google.android.gms.**
-
-# ── Jetpack Compose ───────────────────────────────────────────────────────────
--keep class androidx.compose.** { *; }
 -dontwarn androidx.compose.**
-
-# ── Coil ─────────────────────────────────────────────────────────────────────
--keep class coil.** { *; }
 -dontwarn coil.**
-
-# ── OkHttp (used by Coil) ─────────────────────────────────────────────────────
 -dontwarn okhttp3.**
 -dontwarn okio.**
--keep class okhttp3.** { *; }
--keep interface okhttp3.** { *; }
-
-# ── Coroutines ────────────────────────────────────────────────────────────────
--keep class kotlinx.coroutines.** { *; }
 -dontwarn kotlinx.coroutines.**
-
-# ── Paging 3 ─────────────────────────────────────────────────────────────────
--keep class androidx.paging.** { *; }
--dontwarn androidx.paging.**
-
-# ── Navigation ────────────────────────────────────────────────────────────────
--keep class androidx.navigation.** { *; }
-
-# ── Lifecycle / ViewModel ─────────────────────────────────────────────────────
--keep class androidx.lifecycle.** { *; }
-
-# ── Suppress misc warnings ────────────────────────────────────────────────────
 -dontwarn javax.annotation.**
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**

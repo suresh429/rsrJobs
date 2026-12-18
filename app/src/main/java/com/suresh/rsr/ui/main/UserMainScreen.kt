@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.suresh.rsr.AppUpdateViewModel
+import com.google.firebase.auth.FirebaseAuth
 import com.suresh.rsr.Constants
 import com.suresh.rsr.ui.about.AboutScreen
 import com.suresh.rsr.ui.components.AppUpdateSheet
@@ -95,7 +96,16 @@ fun UserMainScreen(navController: NavController) {
                         selected = selected,
                         onClick = {
                             when (index) {
-                                3 -> navController.navigate(NavRoutes.UnifiedAuth.route())
+                                3 -> {
+                                    // If already signed in, go to CandidateMain instead of login
+                                    if (FirebaseAuth.getInstance().currentUser != null) {
+                                        navController.navigate(NavRoutes.CandidateMain.route) {
+                                            popUpTo(0) { inclusive = true }
+                                        }
+                                    } else {
+                                        navController.navigate(NavRoutes.UnifiedAuth.route())
+                                    }
+                                }
                                 0 -> if (selectedTab == 0) tab0Trigger++ else selectedTab = 0
                                 1 -> if (selectedTab == 1) tab1Trigger++ else selectedTab = 1
                                 2 -> if (selectedTab == 2) tab2Trigger++ else selectedTab = 2
