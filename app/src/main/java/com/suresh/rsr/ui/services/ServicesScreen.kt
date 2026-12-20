@@ -97,8 +97,11 @@ fun ServicesScreen(
     viewModel: ServicesViewModel = viewModel(),
     scrollToTopTrigger: Int = 0
 ) {
-    val isDark = isSystemInDarkTheme()
-    val isSubmitting by viewModel.isSubmitting.collectAsState()
+    val isDark        = isSystemInDarkTheme()
+    val isSubmitting  by viewModel.isSubmitting.collectAsState()
+    val prefillName   by viewModel.prefillName.collectAsState()
+    val prefillEmail  by viewModel.prefillEmail.collectAsState()
+    val prefillPhone  by viewModel.prefillPhone.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
 
@@ -168,6 +171,9 @@ fun ServicesScreen(
                 subject = selectedService!!,
                 isDark = isDark,
                 isSubmitting = isSubmitting,
+                prefillName = prefillName,
+                prefillEmail = prefillEmail,
+                prefillPhone = prefillPhone,
                 onSubmit = { name, email, phone, message ->
                     viewModel.submitEnquiry(name, email, phone, selectedService!!, message)
                 }
@@ -250,12 +256,22 @@ private fun EnquiryForm(
     subject: String,
     isDark: Boolean,
     isSubmitting: Boolean,
+    prefillName: String = "",
+    prefillEmail: String = "",
+    prefillPhone: String = "",
     onSubmit: (name: String, email: String, phone: String, message: String) -> Unit
 ) {
     var name    by rememberSaveable { mutableStateOf("") }
     var email   by rememberSaveable { mutableStateOf("") }
     var phone   by rememberSaveable { mutableStateOf("") }
     var message by rememberSaveable { mutableStateOf("") }
+
+    // Pre-populate once when prefill data arrives
+    LaunchedEffect(prefillName, prefillEmail, prefillPhone) {
+        if (name.isBlank()  && prefillName.isNotBlank())  name  = prefillName
+        if (email.isBlank() && prefillEmail.isNotBlank()) email = prefillEmail
+        if (phone.isBlank() && prefillPhone.isNotBlank()) phone = prefillPhone
+    }
 
     val textColor   = if (isDark) TextOnDark else TextOnLight
     val fieldColors = appFieldColors(isDark)

@@ -26,6 +26,7 @@ import com.suresh.rsr.ui.admin.main.AdminMainScreen
 import com.suresh.rsr.ui.admin.profile.ProfileScreen
 import com.suresh.rsr.ui.apply.ResumeFormScreen
 import com.suresh.rsr.ui.auth.CandidateAuthScreen
+import com.suresh.rsr.ui.auth.EmployerLoginScreen
 import com.suresh.rsr.ui.auth.ForgotPasswordScreen
 import com.suresh.rsr.ui.auth.UnifiedAuthScreen
 import com.suresh.rsr.ui.candidate.CandidateMainScreen
@@ -124,8 +125,14 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
             }
 
             // ── Candidate ─────────────────────────────────────────────────────
-            composable(NavRoutes.CandidateMain.route) {
-                CandidateMainScreen(navController = navController)
+            composable(
+                route = NavRoutes.CandidateMain.route,
+                arguments = listOf(
+                    androidx.navigation.navArgument("startTab") { defaultValue = 0 }
+                )
+            ) { backStackEntry ->
+                val startTab = backStackEntry.arguments?.getInt("startTab") ?: 0
+                CandidateMainScreen(navController = navController, startTab = startTab)
             }
             // Legacy route — forward to UnifiedAuth
             composable(NavRoutes.CandidateAuth.route) { backStackEntry ->
@@ -172,6 +179,9 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
             }
 
             // ── Employee ──────────────────────────────────────────────────────
+            composable(NavRoutes.EmployerLogin.route) {
+                EmployerLoginScreen(navController = navController)
+            }
             composable(NavRoutes.EmployerShell.route) {
                 EmployerShellScreen(navController = navController)
             }

@@ -2,6 +2,7 @@ package com.suresh.rsr.ui.services
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.suresh.rsr.Constants
 import com.suresh.rsr.data.model.ServiceEnquiry
@@ -17,7 +18,36 @@ import kotlinx.coroutines.tasks.await
 class ServicesViewModel : ViewModel() {
 
     private val firestore = FirebaseFirestore.getInstance()
+    private val auth      = FirebaseAuth.getInstance()
     private val collection = firestore.collection(Constants.FIRESTORE_ENQUIRIES_COLLECTION)
+
+    private val _prefillName  = MutableStateFlow("")
+    val prefillName: StateFlow<String> = _prefillName.asStateFlow()
+
+    private val _prefillEmail = MutableStateFlow("")
+    val prefillEmail: StateFlow<String> = _prefillEmail.asStateFlow()
+
+    private val _prefillPhone = MutableStateFlow("")
+    val prefillPhone: StateFlow<String> = _prefillPhone.asStateFlow()
+
+    init {
+        loadUserPrefill()
+    }
+
+    private fun loadUserPrefill() {
+        val user = auth.currentUser ?: return
+        viewModelScope.launch {
+            try {
+                val doc = firestore.collection(Constants.FIRESTORE_USERS_COLLECTION)
+                    .document(user.uid).get().await()
+                _prefillName.value  = doc.getString("name")  ?: user.displayName ?: ""
+                _prefillEmail.value = doc.getString("email") ?: user.email ?: ""
+                _prefillPhone.value = doc.getString("phone") ?: ""
+            } catch (_: Exception) {
+                // best-effort — fields stay blank
+            }
+        }
+    }
 
     private val _isSubmitting = MutableStateFlow(false)
     val isSubmitting: StateFlow<Boolean> = _isSubmitting.asStateFlow()

@@ -10,8 +10,11 @@ sealed class NavRoutes(val route: String) {
     object Home              : NavRoutes("home")
 
     // ── Candidate ─────────────────────────────────────────────────────────
-    /** Candidate bottom-nav shell: Jobs + My Applications. */
-    object CandidateMain     : NavRoutes("candidate_main")
+    /** Candidate bottom-nav shell: Jobs + My Applications.
+     *  Optional startTab arg (0=Jobs, 2=My Applications). */
+    object CandidateMain     : NavRoutes("candidate_main?startTab={startTab}") {
+        fun route(startTab: Int = 0) = "candidate_main?startTab=$startTab"
+    }
 
     /** Unified login / register screen.
      *  jobId is forwarded so the app can redirect to ResumeForm after sign-in. */
@@ -53,6 +56,9 @@ sealed class NavRoutes(val route: String) {
     object AdminEmployers    : NavRoutes("admin_employers")
 
     // ── Employer ──────────────────────────────────────────────────────────
+    /** Employer login screen: phone number + password. */
+    object EmployerLogin     : NavRoutes("employer_login")
+
     /** Employer bottom-nav shell: Jobs + Enquiries + Settings. */
     object EmployerShell     : NavRoutes("employer_shell")
 
