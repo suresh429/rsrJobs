@@ -72,6 +72,7 @@ import androidx.paging.PagingData
 import kotlinx.coroutines.flow.flowOf
 import com.google.firebase.auth.FirebaseAuth
 import com.suresh.rsr.data.model.Job
+import com.suresh.rsr.ui.admin.upload.UploadSheetContent
 import com.suresh.rsr.ui.components.EmptyStateBox
 import com.suresh.rsr.ui.components.GradientTopBar
 import com.suresh.rsr.ui.components.PaginationFooter
@@ -176,10 +177,13 @@ fun AdminMainScreen(
         }
     }
 
+    val adminUid = remember { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
+
     AdminMainScreenContent(
         navController = navController,
         isShellTab = isShellTab,
         jobs = jobs,
+        adminUid = adminUid,
         isSeeding = isSeeding,
         snackbarHostState = snackbarHostState,
         listState = listState,
@@ -195,6 +199,7 @@ fun AdminMainScreenContent(
     navController: NavController,
     isShellTab: Boolean = false,
     jobs: androidx.paging.compose.LazyPagingItems<Job>,
+    adminUid: String = "",
     isSeeding: Boolean,
     snackbarHostState: SnackbarHostState,
     listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
@@ -205,8 +210,10 @@ fun AdminMainScreenContent(
     val isDark = isSystemInDarkTheme()
 
     var kebabUpload by remember { mutableStateOf<Job?>(null) }
+    var editJob     by remember { mutableStateOf<Job?>(null) }
 
     val kebabSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val editSheetState  = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     Column(
         modifier = Modifier
@@ -270,6 +277,7 @@ fun AdminMainScreenContent(
                                 AdminJobCard(
                                     upload = upload,
                                     isDark = isDark,
+                                    isAdminJob = upload.createdByEmployeeId == adminUid,
                                     onKebab = { kebabUpload = upload },
                                     onClick = { upload.id?.let { onCardClick(it) } }
                                 )
@@ -297,7 +305,7 @@ fun AdminMainScreenContent(
         }
     }
 
-    // Kebab action sheet — Admin can Delete only (no Edit permission)
+    // Kebab action sheet
     if (kebabUpload != null) {
         ModalBottomSheet(
             onDismissRequest = { kebabUpload = null },
@@ -306,6 +314,11 @@ fun AdminMainScreenContent(
         ) {
             KebabSheetContent(
                 isDark = isDark,
+                isAdminJob = kebabUpload?.createdByEmployeeId == adminUid,
+                onEdit = {
+                    editJob = kebabUpload
+                    kebabUpload = null
+                },
                 onDelete = {
                     kebabUpload?.id?.let { id -> onDeleteJob(id) }
                     kebabUpload = null
@@ -313,17 +326,60 @@ fun AdminMainScreenContent(
             )
         }
     }
+
+    // Edit sheet — only for admin-created jobs
+    if (editJob != null) {
+        ModalBottomSheet(
+            onDismissRequest = { editJob = null },
+            sheetState = editSheetState,
+            containerColor = if (isDark) CardDark1 else White
+        ) {
+            UploadSheetContent(
+                onDismiss = { editJob = null },
+                editUpload = editJob
+            )
+        }
+    }
 }
 
-/** Admin kebab sheet — Delete only. Admin cannot edit job content. */
 @Composable
-private fun KebabSheetContent(isDark: Boolean, onDelete: () -> Unit) {
+private fun KebabSheetContent(
+    isDark: Boolean,
+    isAdminJob: Boolean,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val textPrimary = if (isDark) TextOnDark else TextOnLight
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(bottom = 16.dp)
     ) {
+        if (isAdminJob) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onEdit() }
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFF1A73E8).copy(alpha = 0.1f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.Edit, null, tint = Color(0xFF1A73E8), modifier = Modifier.size(18.dp))
+                }
+                Spacer(Modifier.width(16.dp))
+                Column {
+                    Text("Edit Job Post", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = textPrimary)
+                    Text("Update job details", fontSize = 12.sp, color = TextSub)
+                }
+            }
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -338,9 +394,7 @@ private fun KebabSheetContent(isDark: Boolean, onDelete: () -> Unit) {
                     .background(com.suresh.rsr.ui.theme.Red500.copy(alpha = 0.1f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.Delete, contentDescription = null,
-                    tint = com.suresh.rsr.ui.theme.Red500,
-                    modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Delete, null, tint = com.suresh.rsr.ui.theme.Red500, modifier = Modifier.size(18.dp))
             }
             Spacer(Modifier.width(16.dp))
             Column {
@@ -372,7 +426,7 @@ private fun adminJobFirstLetter(title: String?): String {
 }
 
 @Composable
-fun AdminJobCard(upload: Job, isDark: Boolean, onKebab: () -> Unit, onClick: () -> Unit = {}) {
+fun AdminJobCard(upload: Job, isDark: Boolean, isAdminJob: Boolean = false, onKebab: () -> Unit, onClick: () -> Unit = {}) {
     val textPrimary  = if (isDark) TextOnDark else TextOnLight
     val cardBg       = if (isDark) CardDark1 else White
     val dividerColor = if (isDark) DividerDark else DividerLight
@@ -447,19 +501,35 @@ fun AdminJobCard(upload: Job, isDark: Boolean, onKebab: () -> Unit, onClick: () 
                     }
                 }
 
-                // "Full Time" tag
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(accentColors.first().copy(alpha = if (isDark) 0.25f else 0.1f))
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = "Full Time",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = accentColors.first()
-                    )
+                // "By Admin" or employment type tag
+                if (isAdminJob) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xFF6A1B9A).copy(alpha = if (isDark) 0.3f else 0.1f))
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "By Admin",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF9C27B0)
+                        )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(accentColors.first().copy(alpha = if (isDark) 0.25f else 0.1f))
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = upload.employmentType?.takeIf { it.isNotBlank() } ?: "Full Time",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = accentColors.first()
+                        )
+                    }
                 }
             }
 
