@@ -22,7 +22,8 @@ import kotlinx.coroutines.tasks.await
  *  – EmployeeVM      : .whereEqualTo("createdByEmployeeId", uid)
  */
 class JobsPagingSource(
-    private val query: Query
+    private val query: Query,
+    private val hideExpiredByInterviewDate: Boolean = false
 ) : PagingSource<DocumentSnapshot, Job>() {
 
     override suspend fun load(params: LoadParams<DocumentSnapshot>): LoadResult<DocumentSnapshot, Job> {
@@ -40,7 +41,14 @@ class JobsPagingSource(
             } catch (offline: Exception) {
                 pageQuery.get(Source.CACHE).await()
             }
-            val jobs = snapshot.documents.mapNotNull { it.toObject(Job::class.java) }
+            val now  = System.currentTimeMillis()
+            val jobs = snapshot.documents
+                .mapNotNull { it.toObject(Job::class.java) }
+                .filter { job ->
+                    if (!hideExpiredByInterviewDate) return@filter true
+                    val iDate = job.interviewDate
+                    iDate == null || iDate >= now
+                }
 
             Log.d(TAG, "load: success — fetched ${jobs.size} jobs (docsReturned=${snapshot.documents.size})")
             jobs.forEachIndexed { i, job ->

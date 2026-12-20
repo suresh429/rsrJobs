@@ -77,9 +77,10 @@ class HomeViewModel : ViewModel() {
         pagingSourceFactory = {
             Log.d(TAG, "pagingSourceFactory: building JobsPagingSource (status=active)")
             JobsPagingSource(
-                firestore.collection(Constants.FIRESTORE_JOBS_COLLECTION)
+                query = firestore.collection(Constants.FIRESTORE_JOBS_COLLECTION)
                     .whereEqualTo("status", "active")
-                    .orderBy("createdAt", Query.Direction.DESCENDING)
+                    .orderBy("createdAt", Query.Direction.DESCENDING),
+                hideExpiredByInterviewDate = true
             )
         }
     ).flow.cachedIn(viewModelScope)
