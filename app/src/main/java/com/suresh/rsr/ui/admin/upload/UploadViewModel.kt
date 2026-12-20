@@ -36,10 +36,13 @@ class UploadViewModel : ViewModel() {
 
     private suspend fun fetchEmployeeName(uid: String): String {
         return try {
-            firestore.collection(Constants.FIRESTORE_EMPLOYEES_COLLECTION)
-                .document(uid).get().await()
-                .getString("name") ?: ""
-        } catch (_: Exception) { "" }
+            val empName = firestore.collection(Constants.FIRESTORE_EMPLOYEES_COLLECTION)
+                .document(uid).get().await().getString("name")
+            if (!empName.isNullOrBlank()) return empName
+            // Admin is not in employees collection — fall back to users collection
+            firestore.collection(Constants.FIRESTORE_USERS_COLLECTION)
+                .document(uid).get().await().getString("name") ?: "Admin"
+        } catch (_: Exception) { "Admin" }
     }
 
     fun uploadJob(

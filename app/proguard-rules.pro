@@ -7,10 +7,12 @@
 -keepclassmembers class **$WhenMappings { <fields>; }
 -dontwarn kotlin.**
 
-# ── Firestore POJO field names ────────────────────────────────────────────────
-# Firestore deserializes by field name — keep fields but allow class/method obfuscation
--keepclassmembers class com.suresh.rsr.data.model.** { <fields>; }
-# Keep @DocumentId annotated fields
+# ── Firestore data model classes ─────────────────────────────────────────────
+# Firestore's BeanMapper uses reflection to find public getter methods (getXxx/isXxx).
+# R8 renames those methods and the class itself, so Firestore sees "no properties to
+# serialize" on the obfuscated class (e.g. "ui1"). Keep everything so reflection works.
+-keep class com.suresh.rsr.data.model.** { *; }
+# Keep @DocumentId annotated fields (belt-and-suspenders)
 -keepclassmembers class * {
     @com.google.firebase.firestore.DocumentId <fields>;
 }
