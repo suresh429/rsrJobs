@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.Source
 import com.suresh.rsr.Constants
 import com.suresh.rsr.data.model.ServiceEnquiry
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,24 +35,19 @@ class ServiceEnquiriesViewModel : ViewModel() {
         _error.value = null
         viewModelScope.launch {
             try {
-                val snapshot = collection
-                    .orderBy("createdAt", Query.Direction.DESCENDING)
-                    .get().await()
+                val orderedQuery = collection.orderBy("createdAt", Query.Direction.DESCENDING)
+                // Source.SERVER bypasses local disk cache so manually-deleted docs
+                // are immediately reflected. Falls back to cache if offline.
+                val snapshot = try {
+                    orderedQuery.get(Source.SERVER).await()
+                } catch (offline: Exception) {
+                    orderedQuery.get(Source.CACHE).await()
+                }
                 _enquiries.value = snapshot.documents.mapNotNull { it.toObject(ServiceEnquiry::class.java) }
                 Log.d("Enquiries", "Loaded ${_enquiries.value.size} enquiries")
             } catch (e: Exception) {
                 Log.e("Enquiries", "Failed to load: ${e.message}", e)
-                // Fallback: try without orderBy in case index is missing
-                try {
-                    val snapshot = collection.get().await()
-                    _enquiries.value = snapshot.documents
-                        .mapNotNull { it.toObject(ServiceEnquiry::class.java) }
-                        .sortedByDescending { it.createdAt }
-                    Log.d("Enquiries", "Fallback loaded ${_enquiries.value.size} enquiries")
-                } catch (e2: Exception) {
-                    Log.e("Enquiries", "Fallback also failed: ${e2.message}", e2)
-                    _error.value = e2.message ?: "Failed to load enquiries"
-                }
+                _error.value = e.message ?: "Failed to load enquiries"
             } finally {
                 _isLoading.value = false
             }

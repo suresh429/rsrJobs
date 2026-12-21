@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -69,19 +68,21 @@ import com.suresh.rsr.ui.theme.White
 fun ServiceEnquiriesScreen(
     navController: NavController,
     isShellTab: Boolean = false,
-    scrollToTopTrigger: Int = 0,
-    viewModel: ServiceEnquiriesViewModel? = null
+    scrollToTopTrigger: Int = 0
 ) {
-    val isPreview = androidx.compose.ui.platform.LocalInspectionMode.current
-    val isDark = isSystemInDarkTheme()
-    val vm: ServiceEnquiriesViewModel? = if (isPreview) null else viewModel()
-    val enquiries = if (isPreview) emptyList() else vm!!.enquiries.collectAsState().value
-    val isLoading = if (isPreview) false else vm!!.isLoading.collectAsState().value
-    val error     = if (isPreview) null else vm!!.error.collectAsState().value
+    val isDark    = isSystemInDarkTheme()
+    val vm: ServiceEnquiriesViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    val enquiries by vm.enquiries.collectAsState()
+    val isLoading by vm.isLoading.collectAsState()
+    val error     by vm.error.collectAsState()
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
 
+    // Reload from server every time this tab is selected (scrollToTopTrigger increments on each entry)
     androidx.compose.runtime.LaunchedEffect(scrollToTopTrigger) {
-        if (scrollToTopTrigger > 0) listState.scrollToItem(0)
+        if (scrollToTopTrigger > 0) {
+            vm.load()
+            listState.scrollToItem(0)
+        }
     }
 
     // Group enquiries by service subject
@@ -98,7 +99,7 @@ fun ServiceEnquiriesScreen(
             showLogo = true,
             onBackClick = if (isShellTab) null else ({ navController.popBackStack() }),
             actions = {
-                IconButton(onClick = { if (!isPreview) vm?.load() }) {
+                IconButton(onClick = { vm.load() }) {
                     Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = White)
                 }
             }
@@ -130,12 +131,9 @@ fun ServiceEnquiriesScreen(
                     LazyColumn(
                         state = listState,
                         modifier = Modifier
-                            .fillMaxSize()
-                            .navigationBarsPadding(),
+                            .fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
-                        contentPadding = PaddingValues(
-                            start = 12.dp, end = 12.dp, top = 10.dp, bottom = 100.dp
-                        )
+                        contentPadding = PaddingValues(12.dp)
                     ) {
                         items(grouped.entries.toList(), key = { it.key }) { (subject, users) ->
                             ServiceGroupCard(

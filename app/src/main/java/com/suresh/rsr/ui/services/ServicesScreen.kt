@@ -22,16 +22,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowForwardIos
-import androidx.compose.material.icons.filled.ManageAccounts
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -61,7 +59,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.suresh.rsr.ui.components.GradientTopBar
-import com.suresh.rsr.ui.navigation.NavRoutes
 import com.suresh.rsr.ui.components.appFieldColors
 import com.suresh.rsr.ui.theme.AppGradients
 import com.suresh.rsr.ui.theme.CardDark1
@@ -100,8 +97,11 @@ fun ServicesScreen(
     viewModel: ServicesViewModel = viewModel(),
     scrollToTopTrigger: Int = 0
 ) {
-    val isDark = isSystemInDarkTheme()
-    val isSubmitting by viewModel.isSubmitting.collectAsState()
+    val isDark        = isSystemInDarkTheme()
+    val isSubmitting  by viewModel.isSubmitting.collectAsState()
+    val prefillName   by viewModel.prefillName.collectAsState()
+    val prefillEmail  by viewModel.prefillEmail.collectAsState()
+    val prefillPhone  by viewModel.prefillPhone.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
 
@@ -131,23 +131,15 @@ fun ServicesScreen(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             GradientTopBar(
-                title = "Our Services", isDark = isDark, showLogo = true,
-                actions = {
-                    if (navController != null) {
-                        IconButton(onClick = { navController.navigate(NavRoutes.Login.route) }) {
-                            Icon(Icons.Default.ManageAccounts, contentDescription = "Admin", tint = White)
-                        }
-                    }
-                }
+                title = "Our Services", isDark = isDark, showLogo = true
             )
 
             LazyColumn(
                 state = listState,
                 modifier = Modifier
-                    .fillMaxSize()
-                    .navigationBarsPadding(),
+                    .fillMaxSize(),
                 contentPadding = PaddingValues(
-                    start = 12.dp, end = 12.dp, top = 12.dp, bottom = 100.dp
+                    start = 12.dp, end = 12.dp, top = 12.dp, bottom = 10.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -179,6 +171,9 @@ fun ServicesScreen(
                 subject = selectedService!!,
                 isDark = isDark,
                 isSubmitting = isSubmitting,
+                prefillName = prefillName,
+                prefillEmail = prefillEmail,
+                prefillPhone = prefillPhone,
                 onSubmit = { name, email, phone, message ->
                     viewModel.submitEnquiry(name, email, phone, selectedService!!, message)
                 }
@@ -247,7 +242,7 @@ private fun ServiceCard(service: String, isDark: Boolean, onClick: () -> Unit) {
             Spacer(Modifier.width(8.dp))
 
             Icon(
-                imageVector = Icons.Default.ArrowForwardIos,
+                imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
                 contentDescription = null,
                 tint = Color(0xFF1A73E8).copy(alpha = 0.6f),
                 modifier = Modifier.size(14.dp)
@@ -261,12 +256,22 @@ private fun EnquiryForm(
     subject: String,
     isDark: Boolean,
     isSubmitting: Boolean,
+    prefillName: String = "",
+    prefillEmail: String = "",
+    prefillPhone: String = "",
     onSubmit: (name: String, email: String, phone: String, message: String) -> Unit
 ) {
     var name    by rememberSaveable { mutableStateOf("") }
     var email   by rememberSaveable { mutableStateOf("") }
     var phone   by rememberSaveable { mutableStateOf("") }
     var message by rememberSaveable { mutableStateOf("") }
+
+    // Pre-populate once when prefill data arrives
+    LaunchedEffect(prefillName, prefillEmail, prefillPhone) {
+        if (name.isBlank()  && prefillName.isNotBlank())  name  = prefillName
+        if (email.isBlank() && prefillEmail.isNotBlank()) email = prefillEmail
+        if (phone.isBlank() && prefillPhone.isNotBlank()) phone = prefillPhone
+    }
 
     val textColor   = if (isDark) TextOnDark else TextOnLight
     val fieldColors = appFieldColors(isDark)
@@ -361,7 +366,7 @@ private fun EnquiryForm(
                 )
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Send, null, tint = White, modifier = Modifier.size(18.dp))
+                    Icon(Icons.AutoMirrored.Filled.Send, null, tint = White, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Send Enquiry", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = White)
                 }

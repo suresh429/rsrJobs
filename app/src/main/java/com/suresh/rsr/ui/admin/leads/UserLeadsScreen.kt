@@ -22,9 +22,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -39,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -87,12 +96,7 @@ fun UserLeadsScreen(
                 .fillMaxSize()
         ) {
             when {
-                isLoading && leads.isEmpty() -> {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center),
-                        color = if (isDark) Blue500 else Navy900
-                    )
-                }
+                isLoading && leads.isEmpty() -> ShimmerLeadList(isDark)
                 leads.isEmpty() -> {
                     EmptyStateBox(
                         icon = Icons.Default.Person,
@@ -104,10 +108,7 @@ fun UserLeadsScreen(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize().navigationBarsPadding(),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = PaddingValues(
-                            horizontal = 16.dp,
-                            vertical = 8.dp
-                        )
+                        contentPadding = PaddingValues(12.dp)
                     ) {
                         items(leads) { lead ->
                             LeadCard(lead = lead, isDark = isDark, onClick = { selectedLead = lead })
@@ -133,6 +134,61 @@ fun UserLeadsScreen(
                 selectedLead = null
             }
         )
+    }
+}
+
+@Composable
+private fun shimmerBrush(isDark: Boolean): Brush {
+    val base    = if (isDark) Color(0xFF1A2A4A) else Color(0xFFE8ECF4)
+    val shimmer = if (isDark) Color(0xFF2A3F6A) else Color(0xFFF5F7FC)
+    val t by rememberInfiniteTransition(label = "shimmer").animateFloat(
+        initialValue = -600f, targetValue = 600f,
+        animationSpec = infiniteRepeatable(tween(1200, easing = LinearEasing), RepeatMode.Restart),
+        label = "x"
+    )
+    return Brush.linearGradient(listOf(base, shimmer, base), Offset(t, 0f), Offset(t + 600f, 0f))
+}
+
+@Composable
+private fun ShimmerLeadCard(isDark: Boolean) {
+    val brush = shimmerBrush(isDark)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(4.dp, RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .background(AppGradients.cardBrush(isDark))
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Box(Modifier.size(48.dp).clip(CircleShape).background(brush))
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Box(Modifier.fillMaxWidth(0.5f).height(14.dp).clip(RoundedCornerShape(4.dp)).background(brush))
+                Spacer(Modifier.height(6.dp))
+                Box(Modifier.width(80.dp).height(18.dp).clip(RoundedCornerShape(6.dp)).background(brush))
+                Spacer(Modifier.height(6.dp))
+                Box(Modifier.fillMaxWidth(0.4f).height(11.dp).clip(RoundedCornerShape(4.dp)).background(brush))
+                Spacer(Modifier.height(5.dp))
+                Box(Modifier.fillMaxWidth(0.55f).height(11.dp).clip(RoundedCornerShape(4.dp)).background(brush))
+                Spacer(Modifier.height(5.dp))
+                Box(Modifier.fillMaxWidth(0.6f).height(11.dp).clip(RoundedCornerShape(4.dp)).background(brush))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShimmerLeadList(isDark: Boolean) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(12.dp),
+        userScrollEnabled = false
+    ) {
+        items(6) { ShimmerLeadCard(isDark) }
     }
 }
 

@@ -1,11 +1,11 @@
 package com.suresh.rsr.ui.admin.upload
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,27 +13,35 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.CurrencyRupee
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,52 +50,100 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.suresh.rsr.ui.components.appFieldColors
-import com.suresh.rsr.ui.theme.AccentAmber
-import com.suresh.rsr.ui.theme.AccentOrange
-import com.suresh.rsr.ui.theme.AppGradients
+import com.suresh.rsr.ui.theme.AccentRed
 import com.suresh.rsr.ui.theme.BrightBlue
-import com.suresh.rsr.ui.theme.CardDark2
 import com.suresh.rsr.ui.theme.CardDark3
-import com.suresh.rsr.ui.theme.DeepNavy
 import com.suresh.rsr.ui.theme.ElectricBlue
 import com.suresh.rsr.ui.theme.RichNavy
 import com.suresh.rsr.ui.theme.TextOnDark
 import com.suresh.rsr.ui.theme.TextOnLight
 import com.suresh.rsr.ui.theme.TextSub
 import com.suresh.rsr.ui.theme.White
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Locale
 
+private val DATE_DISPLAY_FORMAT = SimpleDateFormat("dd-MMM-yyyy", Locale.ENGLISH)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UploadSheetContent(
     onDismiss: () -> Unit,
-    editUpload: com.suresh.rsr.data.model.Upload? = null,
+    editUpload: com.suresh.rsr.data.model.Job? = null,
     viewModel: UploadViewModel = viewModel()
 ) {
-    val isDark = isSystemInDarkTheme()
-    val isUploading by viewModel.isUploading.collectAsState()
+    val isDark         = isSystemInDarkTheme()
+    val isUploading    by viewModel.isUploading.collectAsState()
     val uploadProgress by viewModel.uploadProgress.collectAsState()
-    val uploadSuccess by viewModel.uploadSuccess.collectAsState()
-    val uploadError by viewModel.uploadError.collectAsState()
+    val uploadSuccess  by viewModel.uploadSuccess.collectAsState()
+    val uploadError    by viewModel.uploadError.collectAsState()
 
-    val isEditMode = editUpload != null
-
+    val isEditMode  = editUpload != null
     val textPrimary = if (isDark) TextOnDark else TextOnLight
-    val accent = if (isDark) ElectricBlue else RichNavy
+    val accent      = if (isDark) ElectricBlue else RichNavy
     val fieldColors = appFieldColors(isDark)
 
-    var jobType by rememberSaveable { mutableStateOf(editUpload?.jobType ?: "") }
-    var location by rememberSaveable { mutableStateOf(editUpload?.location ?: "") }
-    var description by rememberSaveable { mutableStateOf(editUpload?.description ?: "") }
-    var jobTypeError by rememberSaveable { mutableStateOf<String?>(null) }
-    var descriptionError by rememberSaveable { mutableStateOf<String?>(null) }
+    // ── Date picker state (M3 — matches app theme automatically) ────────────
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = editUpload?.interviewDate
+    )
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    val interviewDateDisplay = datePickerState.selectedDateMillis?.let {
+        DATE_DISPLAY_FORMAT.format(java.util.Date(it))
+    } ?: ""
+
+    // ── Other fields ─────────────────────────────────────────────────────────
+    var jobTitle     by rememberSaveable { mutableStateOf(editUpload?.displayTitle() ?: "") }
+    var location     by rememberSaveable { mutableStateOf(editUpload?.location ?: "") }
+    var vacancies    by rememberSaveable { mutableStateOf(editUpload?.vacancies?.toString() ?: "1") }
+    var salary       by rememberSaveable { mutableStateOf(editUpload?.salaryMin?.toString() ?: "") }
+    var description  by rememberSaveable { mutableStateOf(editUpload?.description ?: "") }
+
+    val jobTitleFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        delay(300)
+        try { jobTitleFocusRequester.requestFocus() } catch (_: Exception) {}
+    }
+
+    // ── Validation errors ────────────────────────────────────────────────────
+    var jobTitleError      by rememberSaveable { mutableStateOf<String?>(null) }
+    var interviewDateError by rememberSaveable { mutableStateOf<String?>(null) }
+    var locationError      by rememberSaveable { mutableStateOf<String?>(null) }
+    var vacanciesError     by rememberSaveable { mutableStateOf<String?>(null) }
+    var salaryError        by rememberSaveable { mutableStateOf<String?>(null) }
+    var descriptionError   by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(uploadSuccess) {
-        if (uploadSuccess) {
-            viewModel.resetSuccess()
-            onDismiss()
+        if (uploadSuccess) { viewModel.resetSuccess(); onDismiss() }
+    }
+
+    // ── Material3 Date Picker Dialog ─────────────────────────────────────────
+    if (showDatePicker) {
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDatePicker = false
+                    interviewDateError = null
+                }) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+            }
+        ) {
+            DatePicker(state = datePickerState)
         }
     }
 
@@ -101,106 +157,126 @@ fun UploadSheetContent(
         verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
         Spacer(Modifier.height(8.dp))
-
         Text(
             text = if (isEditMode) "Edit Job Post" else "New Job Post",
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            color = textPrimary
+            fontSize = 20.sp, fontWeight = FontWeight.Bold, color = textPrimary
         )
         Text(
             text = if (isEditMode) "Update the details below" else "Fill in the details below to publish",
-            fontSize = 13.sp,
-            color = TextSub
+            fontSize = 13.sp, color = TextSub
         )
+        Spacer(Modifier.height(20.dp))
 
-        Spacer(Modifier.height(24.dp))
-
-        // Job Type field
+        // Job Title
         OutlinedTextField(
-            value = jobType,
-            onValueChange = {
-                jobType = it
-                jobTypeError = null
-                viewModel.clearError()
-            },
-            label = { Text("Job Title / Type") },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Default.Work,
-                    contentDescription = null,
-                    tint = if (jobType.isNotEmpty()) accent else TextSub,
-                    modifier = Modifier.size(20.dp)
-                )
-            },
-            modifier = Modifier.fillMaxWidth(),
+            value = jobTitle,
+            onValueChange = { jobTitle = it; jobTitleError = null; viewModel.clearError() },
+            label = { Text("Job Title *") },
+            leadingIcon = { Icon(Icons.Default.Work, null, tint = if (jobTitle.isNotEmpty()) accent else TextSub, modifier = Modifier.size(20.dp)) },
+            modifier = Modifier.fillMaxWidth().focusRequester(jobTitleFocusRequester),
             singleLine = true,
-            isError = jobTypeError != null,
-            supportingText = jobTypeError?.let {
-                { Text(it, color = com.suresh.rsr.ui.theme.AccentRed, fontSize = 12.sp) }
-            },
+            isError = jobTitleError != null,
+            supportingText = jobTitleError?.let { { Text(it, color = AccentRed, fontSize = 12.sp) } },
             shape = RoundedCornerShape(14.dp),
             colors = fieldColors
         )
+        Spacer(Modifier.height(10.dp))
 
-        Spacer(Modifier.height(12.dp))
+        // Interview Date — tappable OutlinedTextField opens M3 DatePickerDialog
+        Box(modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = interviewDateDisplay,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Interview Date *") },
+                placeholder = { Text("Select date", color = TextSub) },
+                leadingIcon = {
+                    Icon(
+                        Icons.Default.CalendarToday, null,
+                        tint = if (interviewDateDisplay.isNotEmpty()) accent else TextSub,
+                        modifier = Modifier.size(20.dp)
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                isError = interviewDateError != null,
+                supportingText = interviewDateError?.let { { Text(it, color = AccentRed, fontSize = 12.sp) } },
+                shape = RoundedCornerShape(14.dp),
+                colors = fieldColors
+            )
+            // Transparent overlay captures tap — readOnly fields don't get click events
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clickable { showDatePicker = true; interviewDateError = null }
+            )
+        }
+        Spacer(Modifier.height(10.dp))
 
-        // Location field
+        // Location
         OutlinedTextField(
             value = location,
-            onValueChange = { location = it },
-            label = { Text("Job Location") },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Default.LocationOn,
-                    contentDescription = null,
-                    tint = if (location.isNotEmpty()) accent else TextSub,
-                    modifier = Modifier.size(20.dp)
-                )
-            },
+            onValueChange = { location = it; locationError = null },
+            label = { Text("Job Location *") },
+            leadingIcon = { Icon(Icons.Default.LocationOn, null, tint = if (location.isNotEmpty()) accent else TextSub, modifier = Modifier.size(20.dp)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
+            isError = locationError != null,
+            supportingText = locationError?.let { { Text(it, color = AccentRed, fontSize = 12.sp) } },
             shape = RoundedCornerShape(14.dp),
             colors = fieldColors
         )
+        Spacer(Modifier.height(10.dp))
 
-        Spacer(Modifier.height(12.dp))
+        // Vacancies
+        OutlinedTextField(
+            value = vacancies,
+            onValueChange = { vacancies = it.filter { c -> c.isDigit() }; vacanciesError = null },
+            label = { Text("Number of Vacancies *") },
+            leadingIcon = { Icon(Icons.Default.People, null, tint = TextSub, modifier = Modifier.size(20.dp)) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            isError = vacanciesError != null,
+            supportingText = vacanciesError?.let { { Text(it, color = AccentRed, fontSize = 12.sp) } },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            shape = RoundedCornerShape(14.dp),
+            colors = fieldColors
+        )
+        Spacer(Modifier.height(10.dp))
 
-        // Description field
+        // Salary
+        OutlinedTextField(
+            value = salary,
+            onValueChange = { salary = it.filter { c -> c.isDigit() }; salaryError = null },
+            label = { Text("Salary ₹ *") },
+            leadingIcon = { Icon(Icons.Default.CurrencyRupee, null, tint = TextSub, modifier = Modifier.size(20.dp)) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            isError = salaryError != null,
+            supportingText = salaryError?.let { { Text(it, color = AccentRed, fontSize = 12.sp) } },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            shape = RoundedCornerShape(14.dp),
+            colors = fieldColors
+        )
+        Spacer(Modifier.height(10.dp))
+
+        // Description
         OutlinedTextField(
             value = description,
-            onValueChange = {
-                description = it
-                descriptionError = null
-                viewModel.clearError()
-            },
-            label = { Text("Description") },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Default.Description,
-                    contentDescription = null,
-                    tint = if (description.isNotEmpty()) accent else TextSub,
-                    modifier = Modifier.size(20.dp)
-                )
-            },
+            onValueChange = { description = it; descriptionError = null; viewModel.clearError() },
+            label = { Text("Job Description *") },
+            leadingIcon = { Icon(Icons.Default.Description, null, tint = if (description.isNotEmpty()) accent else TextSub, modifier = Modifier.size(20.dp)) },
             modifier = Modifier.fillMaxWidth(),
-            minLines = 4,
-            maxLines = 7,
+            minLines = 4, maxLines = 8,
             isError = descriptionError != null,
-            supportingText = descriptionError?.let {
-                { Text(it, color = com.suresh.rsr.ui.theme.AccentRed, fontSize = 12.sp) }
-            },
+            supportingText = descriptionError?.let { { Text(it, color = AccentRed, fontSize = 12.sp) } },
             shape = RoundedCornerShape(14.dp),
             colors = fieldColors
         )
 
-        if (uploadError != null) {
+        uploadError?.let {
             Spacer(Modifier.height(4.dp))
-            Text(
-                text = uploadError ?: "",
-                color = com.suresh.rsr.ui.theme.AccentRed,
-                fontSize = 12.sp
-            )
+            Text(it, color = AccentRed, fontSize = 12.sp)
         }
 
         Spacer(Modifier.height(20.dp))
@@ -208,8 +284,7 @@ fun UploadSheetContent(
         if (isUploading) {
             Text(
                 text = "Publishing... $uploadProgress%",
-                color = TextSub,
-                fontSize = 13.sp,
+                color = TextSub, fontSize = 13.sp,
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             )
             Spacer(Modifier.height(8.dp))
@@ -226,11 +301,9 @@ fun UploadSheetContent(
                 strokeWidth = 3.dp
             )
         } else {
-            // Gradient publish button
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
+                    .fillMaxWidth().height(52.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .background(
                         Brush.horizontalGradient(
@@ -243,11 +316,37 @@ fun UploadSheetContent(
                 Button(
                     onClick = {
                         var valid = true
-                        if (jobType.isBlank()) { jobTypeError = "Job title is required"; valid = false }
+                        if (jobTitle.isBlank()) { jobTitleError = "Job title is required"; valid = false }
+                        val selectedMs = datePickerState.selectedDateMillis
+                        if (selectedMs == null) { interviewDateError = "Select an interview date"; valid = false }
+                        if (location.isBlank()) { locationError = "Location is required"; valid = false }
+                        val vacanciesVal = vacancies.toIntOrNull() ?: 0
+                        if (vacanciesVal <= 0) { vacanciesError = "Vacancies must be at least 1"; valid = false }
+                        val salaryVal = salary.toLongOrNull()
+                        if (salaryVal == null || salaryVal <= 0) { salaryError = "Enter a valid salary"; valid = false }
                         if (description.isBlank()) { descriptionError = "Description is required"; valid = false }
-                        if (valid) {
-                            if (isEditMode) viewModel.updateJob(editUpload!!, jobType, location, description)
-                            else viewModel.uploadJob(jobType, location, description)
+
+                        if (valid && selectedMs != null && salaryVal != null) {
+                            if (isEditMode) {
+                                viewModel.updateJob(
+                                    upload        = editUpload!!,
+                                    jobTitle      = jobTitle,
+                                    location      = location,
+                                    description   = description,
+                                    salary        = salaryVal,
+                                    vacancies     = vacanciesVal,
+                                    interviewDate = selectedMs
+                                )
+                            } else {
+                                viewModel.uploadJob(
+                                    jobTitle      = jobTitle,
+                                    location      = location,
+                                    description   = description,
+                                    salary        = salaryVal,
+                                    vacancies     = vacanciesVal,
+                                    interviewDate = selectedMs
+                                )
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -257,14 +356,11 @@ fun UploadSheetContent(
                 ) {
                     Text(
                         text = if (isEditMode) "Update Job Post" else "Publish Job Post",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = White
+                        fontSize = 15.sp, fontWeight = FontWeight.Bold, color = White
                     )
                 }
             }
         }
-
         Spacer(Modifier.height(16.dp))
     }
 }

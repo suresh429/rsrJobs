@@ -1,0 +1,330 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Authentication & Role Helpers ────────────────────────────────────
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userExists() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userRole() {
+      return get(
+        /databases/$(database)/documents/users/$(request.auth.uid)
+      ).data.role;
+    }
+
+    function isAdmin() {
+      return userExists() && userRole() == 'admin';
+    }
+
+    // isEmployer() checks:
+    //   1. user doc exists and role == 'employer' (or legacy 'employee')
+    //   2. employee profile either doesn't exist yet (edge case during provisioning)
+    //      OR its status is not 'inactive'
+    function isEmployer() {
+      return userExists()
+        && (userRole() == 'employer' || userRole() == 'employee')
+        && (
+          !exists(/databases/$(database)/documents/employees/$(request.auth.uid))
+          || get(
+            /databases/$(database)/documents/employees/$(request.auth.uid)
+          ).data.status != 'inactive'
+        );
+    }
+
+    function isCandidate() {
+      return userExists() && (userRole() == 'jobseeker' || userRole() == 'candidate');
+    }
+
+    function isAdminOrEmployer() {
+      return isAdmin() || isEmployer();
+    }
+
+    // ── config ────────────────────────────────────────────────────────────
+    // App-version and feature-flag config — public read, admin write.
+    match /config/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ── users/{uid} ───────────────────────────────────────────────────────
+    // Self-create: Job Seekers only. Admin/Employer accounts provisioned by
+    // Cloud Functions (Admin SDK bypasses these rules).
+    // Self-update: restricted to safe profile fields + fcmToken.
+    // Role field is immutable from the client.
+    match /users/{uid} {
+
+      allow read: if isSignedIn()
+        && (request.auth.uid == uid || isAdmin());
+
+      // Both CandidateAuthViewModel (name/email/phone) and
+      // UnifiedAuthViewModel (role/createdAt only) write here — allow the union.
+      //
+      // Admin backward-compat: legacy admin accounts pre-date the users/{uid} role-doc
+      // system and have no role doc. UnifiedAuthViewModel.login() infers role='admin'
+      // (no employees doc, no candidates doc) and writes this doc once.
+      // Guard: requires absence of BOTH employees and candidates docs, so employers
+      // and job seekers cannot self-elevate to admin.
+      allow create: if isSignedIn() && (
+          // Self-create: job seekers and admin backward-compat
+          (request.auth.uid == uid
+            && (
+              (request.resource.data.role == 'jobseeker' || request.resource.data.role == 'candidate')
+              || (request.resource.data.role == 'admin'
+                  && !exists(/databases/$(database)/documents/employees/$(request.auth.uid))
+                  && !exists(/databases/$(database)/documents/candidates/$(request.auth.uid)))
+            )
+            && request.resource.data.keys().hasOnly(['role', 'createdAt', 'name', 'email', 'phone'])
+          )
+          // Employer self-recreate: users/{uid} was accidentally deleted but
+          // employees/{uid} still exists → allow employer to restore their role doc.
+          || (request.auth.uid == uid
+              && request.resource.data.role == 'employer'
+              && exists(/databases/$(database)/documents/employees/$(request.auth.uid))
+              && get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.status != 'inactive'
+              && request.resource.data.keys().hasOnly(['role', 'name', 'email', 'phone', 'createdAt'])
+          )
+          // Admin creates role doc for a newly provisioned employer account
+          || (isAdmin()
+              && request.resource.data.role == 'employer'
+              && request.resource.data.keys().hasOnly(['role', 'name', 'email', 'phone', 'employeeId', 'createdAt', 'createdBy']))
+        );
+
+      // Job seekers may update profile fields and fcmToken.
+      // role field must remain unchanged.
+      allow update: if isSignedIn()
+        && (
+          isAdmin()
+          || (
+            request.auth.uid == uid
+            && (resource.data.role == 'jobseeker' || resource.data.role == 'candidate')
+            && request.resource.data.role == resource.data.role
+            && request.resource.data.diff(resource.data)
+                 .affectedKeys()
+                 .hasOnly([
+                   'name', 'fullName', 'email', 'mobile',
+                   'phone', 'profileImage', 'fcmToken', 'updatedAt'
+                 ])
+          )
+        );
+
+      allow delete: if isAdmin();
+    }
+
+    // ── candidates/{uid} ─────────────────────────────────────────────────
+    // Job Seeker profile created by UnifiedAuthViewModel.register().
+    match /candidates/{uid} {
+      allow read: if isAdmin()
+        || (isSignedIn() && request.auth.uid == uid);
+
+      allow create: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasAll(['id', 'name', 'email', 'phone']);
+
+      allow update: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.data.diff(resource.data)
+             .affectedKeys().hasOnly([
+               'name', 'phone', 'email',
+               'address', 'qualification', 'experience'
+             ]);
+
+      allow delete: if false;
+    }
+
+    // ── employees/{uid} ──────────────────────────────────────────────────
+    // Employer accounts are created and deleted through Cloud Functions.
+    // Employer may update their own non-sensitive profile fields.
+    // Status field is immutable from the client.
+    match /employees/{uid} {
+
+      allow read: if isAdmin()
+        || (isSignedIn() && request.auth.uid == uid);
+
+      allow create, delete: if isAdmin();
+
+      allow update: if isAdmin()
+        || (
+          isSignedIn()
+          && request.auth.uid == uid
+          && resource.data.status != 'inactive'
+          && request.resource.data.status == resource.data.status
+          && request.resource.data.diff(resource.data)
+               .affectedKeys()
+               .hasOnly([
+                 'name', 'displayName', 'phone',
+                 'email', 'updatedAt', 'fcmToken'
+               ])
+        );
+    }
+
+    // ── jobs/{jobId} ──────────────────────────────────────────────────────
+    // Public read: status == 'active' (matches HomeViewModel query filter).
+    // Admin reads all; employer reads only their own jobs.
+    // Job seekers may only increment view/application counters (best-effort).
+    match /jobs/{jobId} {
+
+      allow read: if resource.data.status == 'active'
+        || isAdmin()
+        || (isEmployer()
+            && resource.data.createdByEmployeeId == request.auth.uid);
+
+      allow create: if isAdmin()
+        || (isEmployer()
+            && request.resource.data.createdByEmployeeId == request.auth.uid);
+
+      // Employer who owns the job may edit any field except createdByEmployeeId.
+      // Job seekers may only increment view/application counters:
+      //   - count           (view counter — HomeViewModel.incrementViewCount)
+      //   - totalApplications + pendingApplications (ResumeFormViewModel.submit)
+      // Admin can delete any job but CANNOT update job content — prevents
+      // admin from inadvertently changing job title, salary, vacancies, etc.
+      // Employer may edit their own jobs; job seekers increment counters only.
+      allow update: if (
+          isEmployer()
+          && resource.data.createdByEmployeeId == request.auth.uid
+          && request.resource.data.createdByEmployeeId
+               == resource.data.createdByEmployeeId
+        )
+        || (
+          isCandidate()
+          && request.resource.data.diff(resource.data)
+               .affectedKeys()
+               .hasOnly(['count', 'totalApplications', 'pendingApplications'])
+        );
+
+      allow delete: if isAdmin()
+        || (isEmployer()
+            && resource.data.createdByEmployeeId == request.auth.uid);
+    }
+
+    // ── applications/{applicationId} ─────────────────────────────────────
+    // Job seekers create their own applications to active jobs.
+    // ownerEmployeeId must match the job's actual createdByEmployeeId (prevents
+    // spoofing).
+    // Employer updates status/interview fields for their own applications.
+    // candidateId, jobId, ownerEmployeeId are immutable after creation.
+    match /applications/{applicationId} {
+
+      allow read: if isAdmin()
+        || (isCandidate()
+            && resource.data.candidateId == request.auth.uid)
+        || (isEmployer()
+            && resource.data.ownerEmployeeId == request.auth.uid);
+
+      allow create: if isCandidate()
+        && request.resource.data.candidateId == request.auth.uid
+        && request.resource.data.jobId is string
+        && exists(
+             /databases/$(database)/documents/jobs/$(request.resource.data.jobId))
+        && get(
+             /databases/$(database)/documents/jobs/$(request.resource.data.jobId)
+           ).data.status == 'active'
+        && get(
+             /databases/$(database)/documents/jobs/$(request.resource.data.jobId)
+           ).data.createdByEmployeeId == request.resource.data.ownerEmployeeId;
+
+      allow update: if isAdmin()
+        || (
+          isEmployer()
+          && resource.data.ownerEmployeeId == request.auth.uid
+          && request.resource.data.candidateId == resource.data.candidateId
+          && request.resource.data.jobId == resource.data.jobId
+          && request.resource.data.ownerEmployeeId == resource.data.ownerEmployeeId
+        );
+
+      allow delete: if isAdmin();
+    }
+
+    // ── interviews/{interviewId} ──────────────────────────────────────────
+    // Field name in Interview.kt is `employeeId` (NOT ownerEmployeeId).
+    // ScheduleInterviewViewModel creates/updates using employeeId = auth.uid.
+    // candidateId and employeeId are immutable after creation.
+    match /interviews/{interviewId} {
+
+      allow read: if isAdmin()
+        || (isCandidate()
+            && resource.data.candidateId == request.auth.uid)
+        || (isEmployer()
+            && resource.data.employeeId == request.auth.uid);
+
+      allow create: if isAdmin()
+        || (isEmployer()
+            && request.resource.data.employeeId == request.auth.uid);
+
+      allow update: if isAdmin()
+        || (
+          isEmployer()
+          && resource.data.employeeId == request.auth.uid
+          && request.resource.data.employeeId == resource.data.employeeId
+          && request.resource.data.candidateId == resource.data.candidateId
+        );
+
+      allow delete: if isAdmin();
+    }
+
+    // ── notifications/{notificationId} ────────────────────────────────────
+    // Created exclusively by Cloud Functions (Admin SDK — bypasses rules).
+    // Users read their own; admin reads all.
+    // Client may only mark read/isRead — userId is immutable.
+    match /notifications/{notificationId} {
+
+      allow read: if isAdmin()
+        || (isSignedIn()
+            && resource.data.userId == request.auth.uid);
+
+      // Employers and admin create notifications for candidates when status changes
+      // or interviews are scheduled. Candidates cannot create their own notifications.
+      allow create: if isAdminOrEmployer()
+        && request.resource.data.userId is string
+        && request.resource.data.isRead == false;
+
+      allow delete: if false;
+
+      allow update: if isSignedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.diff(resource.data)
+             .affectedKeys()
+             .hasOnly(['isRead', 'read', 'updatedAt']);
+    }
+
+    // ── leads/{leadId} ────────────────────────────────────────────────────
+    // Public create (no auth required); admin manages.
+    match /leads/{leadId} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ── service_enquiries/{enquiryId} ─────────────────────────────────────
+    // Public create (ServicesScreen accessible to guests).
+    // Admin and employers can read (employers see the same enquiries feed).
+    // Only admin can update/delete.
+    match /service_enquiries/{enquiryId} {
+      allow create: if true;
+      allow read: if isAdminOrEmployer();
+      allow update, delete: if isAdmin();
+    }
+
+    // ── audit_logs/{logId} ───────────────────────────────────────────────────
+    // Written exclusively by Cloud Functions (Admin SDK — bypasses rules).
+    // Admin may read all audit records; no client writes permitted.
+    match /audit_logs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // ── Default deny ──────────────────────────────────────────────────────
+    // All collections not explicitly listed above are inaccessible.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
