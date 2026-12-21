@@ -24,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.CurrencyRupee
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocationOn
@@ -71,7 +70,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.paging.PagingData
 import kotlinx.coroutines.flow.flowOf
 import com.google.firebase.auth.FirebaseAuth
-import com.suresh.rsr.data.model.Job
+import com.suresh.rsr.data.model.Upload
 import com.suresh.rsr.ui.admin.upload.UploadSheetContent
 import com.suresh.rsr.ui.components.EmptyStateBox
 import com.suresh.rsr.ui.components.GradientTopBar
@@ -103,7 +102,7 @@ fun AdminMainScreen(
     val isPreview = androidx.compose.ui.platform.LocalInspectionMode.current
     if (isPreview) {
         val sampleUploads = listOf(
-            Job(
+            Upload(
                 id = "1",
                 currentDate = "05 Dec 2026",
                 jobType = "Android Developer",
@@ -177,19 +176,15 @@ fun AdminMainScreen(
         }
     }
 
-    val adminUid = remember { FirebaseAuth.getInstance().currentUser?.uid ?: "" }
-
     AdminMainScreenContent(
         navController = navController,
         isShellTab = isShellTab,
         jobs = jobs,
-        adminUid = adminUid,
         isSeeding = isSeeding,
         snackbarHostState = snackbarHostState,
         listState = listState,
         onSeedMockData = { vm.seedMockData() },
-        onDeleteJob = { id -> vm.deleteJob(id) },
-        onCardClick = { id -> navController.navigate(NavRoutes.JobDetail.route(id)) }
+        onDeleteJob = { id -> vm.deleteJob(id) }
     )
 }
 
@@ -198,22 +193,32 @@ fun AdminMainScreen(
 fun AdminMainScreenContent(
     navController: NavController,
     isShellTab: Boolean = false,
-    jobs: androidx.paging.compose.LazyPagingItems<Job>,
-    adminUid: String = "",
+    jobs: androidx.paging.compose.LazyPagingItems<Upload>,
     isSeeding: Boolean,
     snackbarHostState: SnackbarHostState,
     listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
     onSeedMockData: () -> Unit,
-    onDeleteJob: (String) -> Unit,
-    onCardClick: (String) -> Unit = {}
+    onDeleteJob: (String) -> Unit
 ) {
     val isDark = isSystemInDarkTheme()
 
-    var kebabUpload by remember { mutableStateOf<Job?>(null) }
-    var editJob     by remember { mutableStateOf<Job?>(null) }
+    var showUploadSheet by rememberSaveable { mutableStateOf(false) }
+    var editUpload by remember { mutableStateOf<Upload?>(null) }
+    var kebabUpload by remember { mutableStateOf<Upload?>(null) }
+    var uploadSheetWasOpen by remember { mutableStateOf(false) }
 
+    val uploadSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val kebabSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val editSheetState  = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    // Refresh the paged list whenever the upload/edit sheet is closed after being open.
+    LaunchedEffect(showUploadSheet) {
+        if (showUploadSheet) {
+            uploadSheetWasOpen = true
+        } else if (uploadSheetWasOpen) {
+            uploadSheetWasOpen = false
+            jobs.refresh()
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -221,7 +226,7 @@ fun AdminMainScreenContent(
             .background(AppGradients.backgroundBrush(isDark))
     ) {
         GradientTopBar(
-            title = "Jobs",
+            title = "Admin Portal",
             isDark = isDark,
             showLogo = true,
             actions = {
@@ -258,15 +263,22 @@ fun AdminMainScreenContent(
                     EmptyStateBox(
                         icon = Icons.Default.Work,
                         title = "No Job Posts Yet",
-                        subtitle = "Job listings posted by employers\nwill appear here."
+                        subtitle = "Tap the + button below to post\nyour first job listing."
                     )
                 }
                 else -> {
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .navigationBarsPadding(),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = PaddingValues(12.dp)
+                        contentPadding = PaddingValues(
+                            start = 8.dp,
+                            end = 8.dp,
+                            top = 8.dp,
+                            bottom = 100.dp
+                        )
                     ) {
                         items(
                             count = jobs.itemCount,
@@ -277,9 +289,7 @@ fun AdminMainScreenContent(
                                 AdminJobCard(
                                     upload = upload,
                                     isDark = isDark,
-                                    isAdminJob = upload.createdByEmployeeId == adminUid,
-                                    onKebab = { kebabUpload = upload },
-                                    onClick = { upload.id?.let { onCardClick(it) } }
+                                    onKebab = { kebabUpload = upload }
                                 )
                             }
                         }
@@ -305,6 +315,19 @@ fun AdminMainScreenContent(
         }
     }
 
+    if (showUploadSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showUploadSheet = false },
+            sheetState = uploadSheetState,
+            containerColor = if (isDark) CardDark1 else White
+        ) {
+            UploadSheetContent(
+                onDismiss = { showUploadSheet = false; editUpload = null },
+                editUpload = editUpload
+            )
+        }
+    }
+
     // Kebab action sheet
     if (kebabUpload != null) {
         ModalBottomSheet(
@@ -314,10 +337,10 @@ fun AdminMainScreenContent(
         ) {
             KebabSheetContent(
                 isDark = isDark,
-                isAdminJob = kebabUpload?.createdByEmployeeId == adminUid,
                 onEdit = {
-                    editJob = kebabUpload
+                    editUpload = kebabUpload
                     kebabUpload = null
+                    showUploadSheet = true
                 },
                 onDelete = {
                     kebabUpload?.id?.let { id -> onDeleteJob(id) }
@@ -326,60 +349,49 @@ fun AdminMainScreenContent(
             )
         }
     }
-
-    // Edit sheet — only for admin-created jobs
-    if (editJob != null) {
-        ModalBottomSheet(
-            onDismissRequest = { editJob = null },
-            sheetState = editSheetState,
-            containerColor = if (isDark) CardDark1 else White
-        ) {
-            UploadSheetContent(
-                onDismiss = { editJob = null },
-                editUpload = editJob
-            )
-        }
-    }
 }
 
 @Composable
-private fun KebabSheetContent(
-    isDark: Boolean,
-    isAdminJob: Boolean,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit
-) {
-    val textPrimary = if (isDark) TextOnDark else TextOnLight
+private fun KebabSheetContent(isDark: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
+    val dividerColor = if (isDark) DividerDark else DividerLight
+    val textPrimary  = if (isDark) TextOnDark else TextOnLight
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(bottom = 16.dp)
     ) {
-        if (isAdminJob) {
-            Row(
+        // Edit row
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onEdit() }
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onEdit() }
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (isDark) ElectricBlue.copy(alpha = 0.15f) else RichNavy.copy(alpha = 0.08f)),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF1A73E8).copy(alpha = 0.1f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.Edit, null, tint = Color(0xFF1A73E8), modifier = Modifier.size(18.dp))
-                }
-                Spacer(Modifier.width(16.dp))
-                Column {
-                    Text("Edit Job Post", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = textPrimary)
-                    Text("Update job details", fontSize = 12.sp, color = TextSub)
-                }
+                Icon(Icons.Default.Edit, contentDescription = null,
+                    tint = if (isDark) ElectricBlue else RichNavy,
+                    modifier = Modifier.size(18.dp))
+            }
+            Spacer(Modifier.width(16.dp))
+            Column {
+                Text("Edit Post", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = textPrimary)
+                Text("Update job title or description", fontSize = 12.sp, color = TextSub)
             }
         }
+
+        // Divider
+        Box(modifier = Modifier.fillMaxWidth().height(0.8.dp).padding(horizontal = 24.dp).background(dividerColor))
+
+        // Delete row
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -394,12 +406,14 @@ private fun KebabSheetContent(
                     .background(com.suresh.rsr.ui.theme.Red500.copy(alpha = 0.1f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.Delete, null, tint = com.suresh.rsr.ui.theme.Red500, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Delete, contentDescription = null,
+                    tint = com.suresh.rsr.ui.theme.Red500,
+                    modifier = Modifier.size(18.dp))
             }
             Spacer(Modifier.width(16.dp))
             Column {
-                Text("Delete Job Post", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = com.suresh.rsr.ui.theme.Red500)
-                Text("Permanently remove this job listing", fontSize = 12.sp, color = TextSub)
+                Text("Delete Post", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = com.suresh.rsr.ui.theme.Red500)
+                Text("This action cannot be undone", fontSize = 12.sp, color = TextSub)
             }
         }
     }
@@ -426,7 +440,7 @@ private fun adminJobFirstLetter(title: String?): String {
 }
 
 @Composable
-fun AdminJobCard(upload: Job, isDark: Boolean, isAdminJob: Boolean = false, onKebab: () -> Unit, onClick: () -> Unit = {}) {
+fun AdminJobCard(upload: Upload, isDark: Boolean, onKebab: () -> Unit) {
     val textPrimary  = if (isDark) TextOnDark else TextOnLight
     val cardBg       = if (isDark) CardDark1 else White
     val dividerColor = if (isDark) DividerDark else DividerLight
@@ -442,7 +456,6 @@ fun AdminJobCard(upload: Job, isDark: Boolean, isAdminJob: Boolean = false, onKe
             .shadow(3.dp, RoundedCornerShape(14.dp))
             .clip(RoundedCornerShape(14.dp))
             .background(cardBg)
-            .clickable { onClick() }
     ) {
         // Top accent line
         Box(
@@ -486,12 +499,10 @@ fun AdminJobCard(upload: Job, isDark: Boolean, isAdminJob: Boolean = false, onKe
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(3.dp))
-                    upload.salaryDisplay()?.let { sal ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.CurrencyRupee, null, tint = metaColor, modifier = Modifier.size(11.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(sal, fontSize = 12.sp, color = metaColor)
-                        }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Work, null, tint = metaColor, modifier = Modifier.size(11.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("RSR Consultancy", fontSize = 12.sp, color = metaColor)
                     }
                     Spacer(Modifier.height(2.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -501,35 +512,19 @@ fun AdminJobCard(upload: Job, isDark: Boolean, isAdminJob: Boolean = false, onKe
                     }
                 }
 
-                // "By Admin" or employment type tag
-                if (isAdminJob) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0xFF6A1B9A).copy(alpha = if (isDark) 0.3f else 0.1f))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = "By Admin",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF9C27B0)
-                        )
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(accentColors.first().copy(alpha = if (isDark) 0.25f else 0.1f))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = upload.employmentType?.takeIf { it.isNotBlank() } ?: "Full Time",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = accentColors.first()
-                        )
-                    }
+                // "Full Time" tag
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(accentColors.first().copy(alpha = if (isDark) 0.25f else 0.1f))
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "Full Time",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accentColors.first()
+                    )
                 }
             }
 
@@ -586,8 +581,8 @@ fun AdminJobCard(upload: Job, isDark: Boolean, isAdminJob: Boolean = false, onKe
 @Composable
 fun AdminMainScreenPreview() {
     RsrJobsTheme {
-        val sampleJobs = listOf(
-            Job(
+        val sampleUploads = listOf(
+            Upload(
                 id = "1",
                 currentDate = "05 Dec 2026",
                 jobType = "Android Developer",
@@ -596,7 +591,7 @@ fun AdminMainScreenPreview() {
                 count = 12,
                 createdAt = System.currentTimeMillis()
             ),
-            Job(
+            Upload(
                 id = "2",
                 currentDate = "06 Dec 2026",
                 jobType = "Flutter Developer",
@@ -606,7 +601,7 @@ fun AdminMainScreenPreview() {
                 createdAt = System.currentTimeMillis() - 3600000
             )
         )
-        val pagingData = PagingData.from(sampleJobs)
+        val pagingData = PagingData.from(sampleUploads)
         val lazyPagingItems = flowOf(pagingData).collectAsLazyPagingItems()
         val snackbarHostState = remember { SnackbarHostState() }
 

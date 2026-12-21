@@ -59,6 +59,7 @@ sealed class NavRoutes(val route: String) {
     /** Employer login screen: phone number + password. */
     object EmployerLogin     : NavRoutes("employer_login")
 
+
     /** Employer bottom-nav shell: Jobs + Enquiries + Settings. */
     object EmployerShell     : NavRoutes("employer_shell")
 
