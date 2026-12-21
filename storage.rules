@@ -1,0 +1,44 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // ── Helpers ──────────────────────────────────────────────────────────
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function userRole() {
+      return firestore.get(
+        /databases/(default)/documents/users/$(request.auth.uid)
+      ).data.role;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && userRole() == 'admin';
+    }
+
+    function isAdminOrEmployee() {
+      return isAuthenticated() && userRole() in ['admin', 'employee'];
+    }
+
+    // ── Job images (uploads/) ─────────────────────────────────────────────
+    // Readable by anyone (images displayed in public job listings).
+    // Writable only by authenticated admin or employee users.
+    match /uploads/{allPaths=**} {
+      allow read:  if true;
+      allow write: if isAdminOrEmployee();
+    }
+
+    // ── Candidate resumes (resumes/{uid}/{filename}) ──────────────────────
+    // Write: only the resume owner; must be a PDF ≤ 5 MB.
+    // Read:  the resume owner, any admin, or any employee (to review applications).
+    match /resumes/{uid}/{fileName} {
+      allow read: if isAuthenticated()
+                  && (request.auth.uid == uid || isAdminOrEmployee());
+      allow write: if isAuthenticated()
+                   && request.auth.uid == uid
+                   && request.resource.size < 5 * 1024 * 1024
+                   && request.resource.contentType == 'application/pdf';
+    }
+  }
+}

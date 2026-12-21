@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!--
+        Trust system CAs (includes Google/DigiCert used by Firebase).
+        User CAs are also trusted to handle devices whose system trust store
+        is missing the GTS Root R1/R4 certificates (older Android 7–9 builds).
+        Cleartext disabled — all traffic must use HTTPS.
+    -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
