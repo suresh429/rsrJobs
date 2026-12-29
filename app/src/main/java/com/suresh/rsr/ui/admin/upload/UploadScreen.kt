@@ -6,6 +6,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.filled.CurrencyRupee
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -108,8 +110,9 @@ fun UploadSheetContent(
     var jobTitle     by rememberSaveable { mutableStateOf(editUpload?.displayTitle() ?: "") }
     var location     by rememberSaveable { mutableStateOf(editUpload?.location ?: "") }
     var vacancies    by rememberSaveable { mutableStateOf(editUpload?.vacancies?.toString() ?: "1") }
-    var salary       by rememberSaveable { mutableStateOf(editUpload?.salaryMin?.toString() ?: "") }
+    var salary       by rememberSaveable { mutableStateOf(editUpload?.salary ?: "") }
     var description  by rememberSaveable { mutableStateOf(editUpload?.description ?: "") }
+    var viewCount    by rememberSaveable { mutableStateOf((editUpload?.count ?: 0L).toString()) }
 
     val jobTitleFocusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -165,6 +168,29 @@ fun UploadSheetContent(
             text = if (isEditMode) "Update the details below" else "Fill in the details below to publish",
             fontSize = 13.sp, color = TextSub
         )
+
+        // ── Views count field (edit mode, admin only) ─────────────────────────
+        if (isEditMode) {
+            Spacer(Modifier.height(16.dp))
+            OutlinedTextField(
+                value = viewCount,
+                onValueChange = { viewCount = it.filter { c -> c.isDigit() } },
+                label = { Text("Job Views (Admin)") },
+                leadingIcon = {
+                    Icon(
+                        Icons.Default.Visibility, null,
+                        tint = if (viewCount.isNotEmpty()) accent else TextSub,
+                        modifier = Modifier.size(20.dp)
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                shape = RoundedCornerShape(14.dp),
+                colors = fieldColors
+            )
+        }
+
         Spacer(Modifier.height(20.dp))
 
         // Job Title
@@ -247,14 +273,15 @@ fun UploadSheetContent(
         // Salary
         OutlinedTextField(
             value = salary,
-            onValueChange = { salary = it.filter { c -> c.isDigit() }; salaryError = null },
-            label = { Text("Salary ₹ *") },
-            leadingIcon = { Icon(Icons.Default.CurrencyRupee, null, tint = TextSub, modifier = Modifier.size(20.dp)) },
+            onValueChange = { salary = it; salaryError = null },
+            label = { Text("Salary (LPA) *") },
+            placeholder = { Text("e.g. 3 LPA, 10–15 LPA, Negotiable", color = TextSub) },
+            leadingIcon = { Icon(Icons.Default.CurrencyRupee, null, tint = if (salary.isNotEmpty()) accent else TextSub, modifier = Modifier.size(20.dp)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             isError = salaryError != null,
             supportingText = salaryError?.let { { Text(it, color = AccentRed, fontSize = 12.sp) } },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
             shape = RoundedCornerShape(14.dp),
             colors = fieldColors
         )
@@ -322,27 +349,27 @@ fun UploadSheetContent(
                         if (location.isBlank()) { locationError = "Location is required"; valid = false }
                         val vacanciesVal = vacancies.toIntOrNull() ?: 0
                         if (vacanciesVal <= 0) { vacanciesError = "Vacancies must be at least 1"; valid = false }
-                        val salaryVal = salary.toLongOrNull()
-                        if (salaryVal == null || salaryVal <= 0) { salaryError = "Enter a valid salary"; valid = false }
+                        if (salary.isBlank()) { salaryError = "Enter salary (e.g. 3 LPA, Negotiable)"; valid = false }
                         if (description.isBlank()) { descriptionError = "Description is required"; valid = false }
 
-                        if (valid && selectedMs != null && salaryVal != null) {
+                        if (valid && selectedMs != null) {
                             if (isEditMode) {
                                 viewModel.updateJob(
                                     upload        = editUpload!!,
                                     jobTitle      = jobTitle,
                                     location      = location,
                                     description   = description,
-                                    salary        = salaryVal,
+                                    salary        = salary,
                                     vacancies     = vacanciesVal,
-                                    interviewDate = selectedMs
+                                    interviewDate = selectedMs,
+                                    count         = viewCount.toLongOrNull() ?: 0L
                                 )
                             } else {
                                 viewModel.uploadJob(
                                     jobTitle      = jobTitle,
                                     location      = location,
                                     description   = description,
-                                    salary        = salaryVal,
+                                    salary        = salary,
                                     vacancies     = vacanciesVal,
                                     interviewDate = selectedMs
                                 )

@@ -99,7 +99,7 @@ fun UserMainScreen(navController: NavController) {
                                 3 -> {
                                     // If already signed in, go to CandidateMain instead of login
                                     if (FirebaseAuth.getInstance().currentUser != null) {
-                                        navController.navigate(NavRoutes.CandidateMain.route) {
+                                        navController.navigate(NavRoutes.CandidateMain.route()) {
                                             popUpTo(0) { inclusive = true }
                                         }
                                     } else {

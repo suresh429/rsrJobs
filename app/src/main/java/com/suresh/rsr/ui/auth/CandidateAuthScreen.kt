@@ -94,7 +94,7 @@ fun CandidateAuthScreen(
                     popUpTo(NavRoutes.CandidateAuth.route()) { inclusive = true }
                 }
             } else {
-                navController.navigate(NavRoutes.CandidateMain.route) {
+                navController.navigate(NavRoutes.CandidateMain.route()) {
                     popUpTo(NavRoutes.CandidateAuth.route()) { inclusive = true }
                 }
             }

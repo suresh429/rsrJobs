@@ -25,6 +25,7 @@ data class Job(
     var jobCategory: String? = null,
     var companyName: String? = null,
     var employmentType: String? = null,  // Full Time | Part Time | Contract | Internship
+    var salary: String? = null,         // free-form LPA string e.g. "3 LPA", "10–15 LPA"
     var salaryMin: Long? = null,
     var salaryMax: Long? = null,
     var qualification: String? = null,
@@ -62,6 +63,9 @@ data class Job(
     }
 
     fun salaryDisplay(): String? {
+        // Prefer the new free-form salary string
+        salary?.takeIf { it.isNotBlank() }?.let { return it }
+        // Legacy fallback for old Firestore docs that stored salaryMin/salaryMax
         val min = salaryMin ?: return null
         val max = salaryMax
         return if (max != null && max > 0) "₹${min.toFormattedAmount()}–₹${max.toFormattedAmount()}/month"

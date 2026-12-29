@@ -180,14 +180,10 @@ service cloud.firestore {
         || (isEmployer()
             && request.resource.data.createdByEmployeeId == request.auth.uid);
 
-      // Employer who owns the job may edit any field except createdByEmployeeId.
-      // Job seekers may only increment view/application counters:
-      //   - count           (view counter — HomeViewModel.incrementViewCount)
-      //   - totalApplications + pendingApplications (ResumeFormViewModel.submit)
-      // Admin can delete any job but CANNOT update job content — prevents
-      // admin from inadvertently changing job title, salary, vacancies, etc.
+      // Admin can update any job.
       // Employer may edit their own jobs; job seekers increment counters only.
-      allow update: if (
+      allow update: if isAdmin()
+        || (
           isEmployer()
           && resource.data.createdByEmployeeId == request.auth.uid
           && request.resource.data.createdByEmployeeId
