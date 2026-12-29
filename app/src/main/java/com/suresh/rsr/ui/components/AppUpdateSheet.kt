@@ -150,9 +150,11 @@ fun AppUpdateSheet(
                             try {
                                 context.startActivity(playStoreIntent)
                             } catch (_: Exception) {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.suresh.rsr"))
-                                )
+                                try {
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.suresh.rsr"))
+                                    )
+                                } catch (_: Exception) { /* no browser available */ }
                             }
                         },
                     contentAlignment = Alignment.Center

@@ -49,7 +49,7 @@ class UploadViewModel : ViewModel() {
         jobTitle: String,
         location: String,
         description: String,
-        salary: Long,
+        salary: String,
         vacancies: Int,
         interviewDate: Long
     ) {
@@ -81,8 +81,7 @@ class UploadViewModel : ViewModel() {
                     count                 = 0L,
                     createdAt             = System.currentTimeMillis(),
                     updatedAt             = System.currentTimeMillis(),
-                    salaryMin             = salary,
-                    salaryMax             = null,
+                    salary                = salary.trim(),
                     vacancies             = vacancies,
                     interviewDate         = interviewDate,
                     status                = "active",
@@ -110,7 +109,7 @@ class UploadViewModel : ViewModel() {
         jobTitle: String,
         location: String,
         description: String,
-        salary: Long,
+        salary: String,
         vacancies: Int,
         interviewDate: Long
     ) {
@@ -135,8 +134,7 @@ class UploadViewModel : ViewModel() {
                     count                 = existing?.count ?: upload.count,
                     createdAt             = existing?.createdAt ?: upload.createdAt ?: 0L,
                     updatedAt             = System.currentTimeMillis(),
-                    salaryMin             = salary,
-                    salaryMax             = null,
+                    salary                = salary.trim(),
                     vacancies             = vacancies,
                     interviewDate         = interviewDate,
                     status                = existing?.status ?: "active",

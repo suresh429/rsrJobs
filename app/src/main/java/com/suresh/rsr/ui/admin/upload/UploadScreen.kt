@@ -108,7 +108,7 @@ fun UploadSheetContent(
     var jobTitle     by rememberSaveable { mutableStateOf(editUpload?.displayTitle() ?: "") }
     var location     by rememberSaveable { mutableStateOf(editUpload?.location ?: "") }
     var vacancies    by rememberSaveable { mutableStateOf(editUpload?.vacancies?.toString() ?: "1") }
-    var salary       by rememberSaveable { mutableStateOf(editUpload?.salaryMin?.toString() ?: "") }
+    var salary       by rememberSaveable { mutableStateOf(editUpload?.salary ?: "") }
     var description  by rememberSaveable { mutableStateOf(editUpload?.description ?: "") }
 
     val jobTitleFocusRequester = remember { FocusRequester() }
@@ -247,14 +247,15 @@ fun UploadSheetContent(
         // Salary
         OutlinedTextField(
             value = salary,
-            onValueChange = { salary = it.filter { c -> c.isDigit() }; salaryError = null },
-            label = { Text("Salary ₹ *") },
-            leadingIcon = { Icon(Icons.Default.CurrencyRupee, null, tint = TextSub, modifier = Modifier.size(20.dp)) },
+            onValueChange = { salary = it; salaryError = null },
+            label = { Text("Salary (LPA) *") },
+            placeholder = { Text("e.g. 3 LPA, 10–15 LPA, Negotiable", color = TextSub) },
+            leadingIcon = { Icon(Icons.Default.CurrencyRupee, null, tint = if (salary.isNotEmpty()) accent else TextSub, modifier = Modifier.size(20.dp)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             isError = salaryError != null,
             supportingText = salaryError?.let { { Text(it, color = AccentRed, fontSize = 12.sp) } },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
             shape = RoundedCornerShape(14.dp),
             colors = fieldColors
         )
@@ -322,18 +323,17 @@ fun UploadSheetContent(
                         if (location.isBlank()) { locationError = "Location is required"; valid = false }
                         val vacanciesVal = vacancies.toIntOrNull() ?: 0
                         if (vacanciesVal <= 0) { vacanciesError = "Vacancies must be at least 1"; valid = false }
-                        val salaryVal = salary.toLongOrNull()
-                        if (salaryVal == null || salaryVal <= 0) { salaryError = "Enter a valid salary"; valid = false }
+                        if (salary.isBlank()) { salaryError = "Enter salary (e.g. 3 LPA, Negotiable)"; valid = false }
                         if (description.isBlank()) { descriptionError = "Description is required"; valid = false }
 
-                        if (valid && selectedMs != null && salaryVal != null) {
+                        if (valid && selectedMs != null) {
                             if (isEditMode) {
                                 viewModel.updateJob(
                                     upload        = editUpload!!,
                                     jobTitle      = jobTitle,
                                     location      = location,
                                     description   = description,
-                                    salary        = salaryVal,
+                                    salary        = salary,
                                     vacancies     = vacanciesVal,
                                     interviewDate = selectedMs
                                 )
@@ -342,7 +342,7 @@ fun UploadSheetContent(
                                     jobTitle      = jobTitle,
                                     location      = location,
                                     description   = description,
-                                    salary        = salaryVal,
+                                    salary        = salary,
                                     vacancies     = vacanciesVal,
                                     interviewDate = selectedMs
                                 )

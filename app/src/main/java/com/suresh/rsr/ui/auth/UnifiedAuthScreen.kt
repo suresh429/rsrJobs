@@ -98,7 +98,7 @@ fun UnifiedAuthScreen(
                 is AuthNavEvent.ResumeForm -> {
                     // Clear entire guest back stack, land on CandidateMain,
                     // then push ResumeForm — back from form goes to CandidateMain
-                    navController.navigate(NavRoutes.CandidateMain.route) {
+                    navController.navigate(NavRoutes.CandidateMain.route()) {
                         popUpTo(0) { inclusive = true }
                     }
                     navController.navigate(NavRoutes.ResumeForm.route(event.jobId))
@@ -107,7 +107,7 @@ fun UnifiedAuthScreen(
                     val destination = when (event) {
                         AuthNavEvent.AdminShell    -> NavRoutes.AdminShell.route
                         AuthNavEvent.EmployerShell -> NavRoutes.EmployerShell.route
-                        AuthNavEvent.JobSeekerMain -> NavRoutes.CandidateMain.route
+                        AuthNavEvent.JobSeekerMain -> NavRoutes.CandidateMain.route()
                         else -> return@collect
                     }
                     navController.navigate(destination) {
