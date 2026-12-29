@@ -143,17 +143,21 @@ fun AppUpdateSheet(
                         .clip(RoundedCornerShape(12.dp))
                         .background(AppGradients.fabBrush(isDark))
                         .clickable {
-                            val playStoreIntent = Intent(Intent.ACTION_VIEW).apply {
-                                data = Uri.parse("https://play.google.com/store/apps/details?id=com.suresh.rsr")
-                                setPackage("com.android.vending")
+                            val appId = "com.suresh.rsr"
+                            // market:// opens Play Store app directly; fallback to https
+                            val marketIntent = Intent(Intent.ACTION_VIEW).apply {
+                                data = Uri.parse("market://details?id=$appId")
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            val webIntent = Intent(Intent.ACTION_VIEW).apply {
+                                data = Uri.parse("https://play.google.com/store/apps/details?id=$appId")
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
                             try {
-                                context.startActivity(playStoreIntent)
+                                context.startActivity(marketIntent)
                             } catch (_: Exception) {
                                 try {
-                                    context.startActivity(
-                                        Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.suresh.rsr"))
-                                    )
+                                    context.startActivity(webIntent)
                                 } catch (_: Exception) { /* no browser available */ }
                             }
                         },

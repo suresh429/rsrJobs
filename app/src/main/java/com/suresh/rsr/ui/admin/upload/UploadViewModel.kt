@@ -111,7 +111,8 @@ class UploadViewModel : ViewModel() {
         description: String,
         salary: String,
         vacancies: Int,
-        interviewDate: Long
+        interviewDate: Long,
+        count: Long = upload.count
     ) {
         _isUploading.value = true
         _uploadError.value = null
@@ -131,7 +132,7 @@ class UploadViewModel : ViewModel() {
                     location              = location.ifBlank { null },
                     description           = description,
                     url                   = existing?.url ?: upload.url ?: "",
-                    count                 = existing?.count ?: upload.count,
+                    count                 = count,
                     createdAt             = existing?.createdAt ?: upload.createdAt ?: 0L,
                     updatedAt             = System.currentTimeMillis(),
                     salary                = salary.trim(),

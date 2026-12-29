@@ -6,6 +6,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.filled.CurrencyRupee
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -110,6 +112,7 @@ fun UploadSheetContent(
     var vacancies    by rememberSaveable { mutableStateOf(editUpload?.vacancies?.toString() ?: "1") }
     var salary       by rememberSaveable { mutableStateOf(editUpload?.salary ?: "") }
     var description  by rememberSaveable { mutableStateOf(editUpload?.description ?: "") }
+    var viewCount    by rememberSaveable { mutableStateOf((editUpload?.count ?: 0L).toString()) }
 
     val jobTitleFocusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -165,6 +168,29 @@ fun UploadSheetContent(
             text = if (isEditMode) "Update the details below" else "Fill in the details below to publish",
             fontSize = 13.sp, color = TextSub
         )
+
+        // ── Views count field (edit mode, admin only) ─────────────────────────
+        if (isEditMode) {
+            Spacer(Modifier.height(16.dp))
+            OutlinedTextField(
+                value = viewCount,
+                onValueChange = { viewCount = it.filter { c -> c.isDigit() } },
+                label = { Text("Job Views (Admin)") },
+                leadingIcon = {
+                    Icon(
+                        Icons.Default.Visibility, null,
+                        tint = if (viewCount.isNotEmpty()) accent else TextSub,
+                        modifier = Modifier.size(20.dp)
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                shape = RoundedCornerShape(14.dp),
+                colors = fieldColors
+            )
+        }
+
         Spacer(Modifier.height(20.dp))
 
         // Job Title
@@ -335,7 +361,8 @@ fun UploadSheetContent(
                                     description   = description,
                                     salary        = salary,
                                     vacancies     = vacanciesVal,
-                                    interviewDate = selectedMs
+                                    interviewDate = selectedMs,
+                                    count         = viewCount.toLongOrNull() ?: 0L
                                 )
                             } else {
                                 viewModel.uploadJob(
